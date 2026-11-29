@@ -32,7 +32,7 @@ final class RecipeTest extends ApiTestCase
         self::assertSame(['recipe', 'text'], array_column($blocks, 'type'));
         $card = $blocks[0];
         self::assertSame(['proposed', 1, false], [$card['status'], $card['suggested_day'], $card['cooked']]);
-        self::assertSame(['Ustensile absent de ton profil : cocotte'], $card['warnings']);
+        self::assertSame([], $card['warnings']);
         self::assertSame('Chili sin carne', $card['recipe']['title']);
         self::assertSame(['name' => 'haricots rouges', 'quantity' => 800, 'unit' => 'g', 'category' => 'epicerie', 'optional' => false], $card['recipe']['ingredients'][0]);
         self::assertSame(['name' => 'sel', 'quantity' => null, 'unit' => null, 'category' => 'epicerie', 'optional' => false], $card['recipe']['ingredients'][3]);

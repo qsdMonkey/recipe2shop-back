@@ -31,7 +31,7 @@ final class RecipeFixtures
             ],
             'steps' => ['Émincer les oignons.', 'Mijoter 30 min.'],
             'tips' => ['Encore meilleur réchauffé le lendemain.', 'Se congèle très bien en portions.'],
-            'equipment' => ['cocotte'],
+            'equipment' => [], // ustensile notable inconnu = 2e essai (spec 11 A) : à donner explicitement
             'suggested_day' => 1,
             'storage_tip' => 'Se garde 3 jours au frigo.',
         ];

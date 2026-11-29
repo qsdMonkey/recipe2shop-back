@@ -19,6 +19,7 @@ use App\Repository\MemoryEventRepository;
 use App\Repository\UserMemoryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
@@ -46,18 +47,34 @@ final class MemoryController
     }
 
     #[Route('/me/memory', name: 'memory_create', methods: ['POST'])]
-    public function create(#[CurrentUser] User $user, #[MapRequestPayload] MemoryCreateRequest $payload): JsonResponse
+    public function create(#[CurrentUser] User $user, #[MapRequestPayload] MemoryCreateRequest $payload, Request $request): JsonResponse
     {
-        $change = $this->apply(fn (): MemoryChange => $this->memory->add($user, MemoryCategory::from($payload->category), $payload->value, MemoryOrigin::User));
+        $details = self::details($request);
+        $change = $this->apply(function () use ($user, $payload, $details): MemoryChange {
+            $change = $this->memory->add($user, MemoryCategory::from($payload->category), $payload->value, MemoryOrigin::User);
+            if ($details[0] && null !== $change->item) {
+                $this->memory->setDetails($change->item, $details[1]);
+            }
+
+            return $change;
+        });
 
         return $this->changeResponse($change, $change->created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
 
     #[Route('/me/memory/{id}', name: 'memory_update', requirements: ['id' => Requirement::DIGITS], methods: ['PATCH'])]
-    public function update(#[CurrentUser] User $user, int $id, #[MapRequestPayload] MemoryUpdateRequest $payload): JsonResponse
+    public function update(#[CurrentUser] User $user, int $id, #[MapRequestPayload] MemoryUpdateRequest $payload, Request $request): JsonResponse
     {
         $item = $this->findItem($user, $id);
-        $change = $this->apply(fn (): MemoryChange => $this->memory->update($item, $payload->value, MemoryOrigin::User));
+        $details = self::details($request);
+        $change = $this->apply(function () use ($item, $payload, $details): MemoryChange {
+            $change = $this->memory->update($item, $payload->value, MemoryOrigin::User);
+            if ($details[0]) {
+                $this->memory->setDetails($item, $details[1]);
+            }
+
+            return $change;
+        });
 
         return $this->changeResponse($change, Response::HTTP_OK);
     }
@@ -84,6 +101,22 @@ final class MemoryController
         }
 
         return new JsonResponse(['event' => $this->presenter->event($event)]);
+    }
+
+    /**
+     * « details » : présent (même null) ou absent du corps.
+     *
+     * @return array{0: bool, 1: mixed}
+     */
+    private static function details(Request $request): array
+    {
+        try {
+            $data = $request->toArray();
+        } catch (\Throwable) {
+            return [false, null];
+        }
+
+        return [\array_key_exists('details', $data), $data['details'] ?? null];
     }
 
     /** @param callable(): MemoryChange $operation */

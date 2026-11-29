@@ -71,6 +71,21 @@ final class ShoppingListService
         return $list;
     }
 
+    /**
+     * Liste toujours juste (spec 11 E) : après un changement de recettes, la liste principale existante est recalculée
+     * tout de suite (coches, « pas trouvé » et ajouts conservés). Rien si elle n'existe pas, est terminée ou sans recette.
+     */
+    public function refreshMain(ShoppingSession $session): ?ShoppingList
+    {
+        $list = $this->lists->findMain($session);
+        if (null === $list || $list->isFinished() || !$this->builder->hasAcceptedRecipes($session)) {
+            return null;
+        }
+        $this->regenerate($list);
+
+        return $list;
+    }
+
     /** @throws ApiException 409 not_main_list / no_accepted_recipe */
     public function regenerate(ShoppingList $list): void
     {

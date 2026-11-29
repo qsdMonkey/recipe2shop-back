@@ -18,6 +18,7 @@ final class MemoryPresenter
             'id' => $item->getId(),
             'category' => $item->getCategory()->value,
             'value' => $item->getValue(),
+            'details' => $item->getDetails(),
             'created_at' => $item->getCreatedAt()->format(\DateTimeInterface::ATOM),
             'updated_at' => $item->getUpdatedAt()->format(\DateTimeInterface::ATOM),
         ];

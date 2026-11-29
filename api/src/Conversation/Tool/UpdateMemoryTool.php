@@ -42,6 +42,11 @@ final class UpdateMemoryTool implements ToolHandlerInterface
                     'category' => ['type' => 'string', 'enum' => MemoryCategory::values()],
                     'value' => ['type' => 'string', 'description' => 'add/update : la nouvelle valeur, courte et autonome (« airfryer », « 2 adultes et 1 enfant de 6 ans »). delete : la valeur à oublier, telle qu\'elle figure dans la mémoire.'],
                     'old_value' => ['type' => 'string', 'description' => 'update : la valeur actuelle à remplacer, telle qu\'elle figure dans la mémoire (facultatif pour foyer, frequence_courses et niveau_cuisine).'],
+                    'details' => [
+                        'type' => 'object',
+                        'description' => 'ustensile seulement : sa taille ou capacité, si l\'utilisateur la donne (« airfryer de 4 L » → value « airfryer », details {taille: « 4 L »}).',
+                        'properties' => ['taille' => ['type' => 'string']],
+                    ],
                     'reason' => ['type' => 'string', 'description' => 'Pourquoi c\'est durable, en quelques mots.'],
                 ],
                 'required' => ['action', 'category', 'value', 'reason'],
@@ -87,9 +92,24 @@ final class UpdateMemoryTool implements ToolHandlerInterface
                 ),
                 default => throw new MemoryException('invalid_action', 'Action invalide : add, update ou delete.'),
             };
+            if (\is_array($args['details'] ?? null) && null !== $change->item && 'delete' !== $action && [] !== $args['details']) {
+                $this->memory->setDetails($change->item, array_intersect_key($args['details'], ['taille' => true]));
+            }
             // Visible tout de suite pour les opérations suivantes du même tour (dans la transaction du tour).
             $this->em->flush();
         } catch (MemoryException $e) {
+            if ('memory_duplicate' === $e->errorCode && 'add' === $action && \is_array($args['details'] ?? null) && \is_string($args['details']['taille'] ?? null)
+                && null !== $existing = $this->memory->find($context->user, $category, $value)) {
+                // Ustensile déjà connu : on retient seulement sa taille.
+                try {
+                    $this->memory->setDetails($existing, ['taille' => $args['details']['taille']]);
+                    $this->em->flush();
+
+                    return ToolResult::ok(['status' => 'ok', 'action' => 'details', 'category' => $category->value, 'value' => $existing->getValue(), 'details' => $existing->getDetails()]);
+                } catch (MemoryException $detailsError) {
+                    return ToolResult::error($detailsError->getMessage());
+                }
+            }
             if ('memory_duplicate' === $e->errorCode && 'add' === $action) {
                 return ToolResult::ok(['status' => 'already_known', 'detail' => $e->getMessage()]);
             }

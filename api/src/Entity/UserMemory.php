@@ -92,6 +92,19 @@ class UserMemory
         $this->updatedAt = new \DateTimeImmutable();
     }
 
+    /** @return array{taille?: string}|null */
+    public function getDetails(): ?array
+    {
+        return $this->details;
+    }
+
+    /** @param array{taille?: string}|null $details */
+    public function setDetails(?array $details): void
+    {
+        $this->details = [] === $details ? null : $details;
+        $this->updatedAt = new \DateTimeImmutable();
+    }
+
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;

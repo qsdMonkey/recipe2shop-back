@@ -45,6 +45,7 @@ final class SetInventoryTool implements ToolHandlerInterface
                                 'label' => ['type' => 'string', 'description' => 'Nom simple, au singulier (« courgette », « riz »).'],
                                 'quantity' => ['type' => 'number'],
                                 'unit' => ['type' => 'string', 'enum' => RecipeVocabulary::UNITS],
+                                'frozen' => ['type' => 'boolean', 'description' => 'true si c\'est au congélateur (« du poulet au congél ») : un rappel de décongélation sera fait la veille.'],
                             ],
                             'required' => ['label'],
                         ],
@@ -74,12 +75,13 @@ final class SetInventoryTool implements ToolHandlerInterface
             }
             $quantity = is_numeric($item['quantity'] ?? null) && $item['quantity'] > 0 ? (float) $item['quantity'] : null;
             // Une quantité sans unité (« 2 courgettes ») compte en pièces.
-            $clean[] = [mb_strtolower($label), $quantity, null === $quantity ? null : ($unit ?? 'piece')];
+            $clean[] = [mb_strtolower($label), $quantity, null === $quantity ? null : ($unit ?? 'piece'), true === ($item['frozen'] ?? false)];
         }
 
         $this->em->createQueryBuilder()->delete(InventoryItem::class, 'i')->where('i.session = :session')->setParameter('session', $context->session)->getQuery()->execute();
-        foreach ($clean as [$label, $quantity, $unit]) {
+        foreach ($clean as [$label, $quantity, $unit, $frozen]) {
             $item = new InventoryItem($context->session, $label, $quantity, $unit);
+            $item->setFrozen($frozen);
             $item->linkIngredient($this->matcher->find($label));
             $this->em->persist($item);
         }

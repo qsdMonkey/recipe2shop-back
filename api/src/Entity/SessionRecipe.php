@@ -53,6 +53,10 @@ class SessionRecipe
     #[ORM\Column]
     private \DateTimeImmutable $proposedAt;
 
+    /** Date choisie par l'utilisateur (« je la fais demain ») ; null = début de session + suggested_day − 1. */
+    #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $plannedDate = null;
+
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
@@ -99,6 +103,43 @@ class SessionRecipe
         $this->comment = null === $comment || '' === trim($comment) ? null : mb_substr(trim($comment), 0, 500);
         $this->decidedAt = new \DateTimeImmutable();
         $this->session->bumpListInputsVersion();
+    }
+
+    /** Variante (spec 11 E) : elle remplace la recette dans la session (même statut, date et position). */
+    public function replaceRecipe(Recipe $recipe): void
+    {
+        $this->recipe = $recipe;
+        $this->servings = $recipe->getServings();
+    }
+
+    /** @param list<string> $warnings */
+    public function replaceWarnings(array $warnings): void
+    {
+        $this->warnings = array_values($warnings);
+    }
+
+    public function getChosenPlannedDate(): ?\DateTimeImmutable
+    {
+        return $this->plannedDate;
+    }
+
+    public function setPlannedDate(?\DateTimeImmutable $plannedDate): void
+    {
+        $this->plannedDate = $plannedDate;
+    }
+
+    /** Date prévue : celle choisie, sinon début de session (fuseau de l'utilisateur) + suggested_day − 1. */
+    public function getPlannedDate(\DateTimeZone $timezone): ?\DateTimeImmutable
+    {
+        if (null !== $this->plannedDate) {
+            return $this->plannedDate;
+        }
+        if (null === $this->suggestedDay) {
+            return null;
+        }
+        $start = $this->session->getStartedAt()->setTimezone($timezone)->setTime(0, 0);
+
+        return \DateTimeImmutable::createFromFormat('!Y-m-d', $start->modify('+'.($this->suggestedDay - 1).' days')->format('Y-m-d'));
     }
 
     public function getServings(): int

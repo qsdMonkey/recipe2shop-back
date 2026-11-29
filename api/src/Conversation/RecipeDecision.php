@@ -10,6 +10,7 @@ use App\Entity\Turn;
 use App\Http\ApiException;
 use App\Repository\FavoriteRecipeRepository;
 use App\Repository\SessionRecipeRepository;
+use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -23,6 +24,7 @@ final class RecipeDecision
         private readonly TurnRunner $turnRunner,
         private readonly EntityManagerInterface $em,
         private readonly FavoriteRecipeRepository $favorites,
+        private readonly ShoppingListService $shoppingLists,
     ) {
     }
 
@@ -52,6 +54,8 @@ final class RecipeDecision
                 $sessionRecipe->decide($accept ? SessionRecipeStatus::Accepted : SessionRecipeStatus::Rejected, $comment);
                 if ($accept) {
                     $this->favorites->incrementAcceptances($session->getUser(), $recipeId);
+                    $this->em->flush();
+                    $this->shoppingLists->refreshMain($session);
                 }
             },
         );

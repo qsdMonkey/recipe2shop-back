@@ -215,11 +215,12 @@ final class SessionStateFormatter
 
     private static function formatInventory(InventoryItem $item): string
     {
+        $frozen = $item->isFrozen() ? ', congelé' : '';
         if (null === $item->getQuantity()) {
-            return $item->getLabel();
+            return $item->getLabel().('' === $frozen ? '' : ' (congelé)');
         }
         $quantity = rtrim(rtrim(number_format($item->getQuantity(), 2, '.', ''), '0'), '.');
 
-        return \sprintf('%s (%s%s)', $item->getLabel(), $quantity, null === $item->getUnit() ? '' : ' '.$item->getUnit());
+        return \sprintf('%s (%s%s%s)', $item->getLabel(), $quantity, null === $item->getUnit() ? '' : ' '.$item->getUnit(), $frozen);
     }
 }

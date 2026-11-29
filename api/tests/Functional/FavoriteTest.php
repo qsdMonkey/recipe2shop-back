@@ -79,7 +79,7 @@ final class FavoriteTest extends ApiTestCase
         $turn = $this->proposeTurn($session);
         $recipeId = $turn['messages'][1]['blocks'][0]['recipe']['id'];
         self::assertFalse($turn['messages'][1]['blocks'][0]['favorite']);
-        self::assertSame(['status', 'favorite', 'suggested_day', 'cooked', 'warnings', 'recipe'], array_slice(array_keys($turn['messages'][1]['blocks'][0]), 1));
+        self::assertSame(['status', 'favorite', 'suggested_day', 'planned_date', 'cooked', 'warnings', 'recipe'], array_slice(array_keys($turn['messages'][1]['blocks'][0]), 1));
 
         $this->request('PUT', "/me/favorites/$recipeId", null, $this->token);
         $detail = $this->request('GET', '/sessions/'.$session['id'], null, $this->token);
@@ -157,7 +157,10 @@ final class FavoriteTest extends ApiTestCase
         self::assertSame([['type' => 'text', 'text' => '❤️ « Chili sin carne » ajoutée depuis tes favoris.']], $turn['messages'][0]['blocks']);
         self::assertSame(['meals_planned' => 6, 'meals_covered' => 6], $turn['session']['progress']);
         self::assertSame($s2['id'], $turn['session']['id']);
-        self::assertTrue($this->request('GET', "/shopping-lists/$listId", null, $this->token)['outdated']);
+        // Liste principale recalculée tout de suite (spec 11 E) : à jour, avec les ingrédients du chili.
+        $list = $this->request('GET', "/shopping-lists/$listId", null, $this->token);
+        self::assertFalse($list['outdated']);
+        self::assertContains('Chili sin carne', array_merge(...array_map(static fn (array $s): array => array_merge(...array_map(static fn (array $i): array => array_column($i['sources'], 'recipe_title'), $s['items'])), $list['sections'])));
 
         $detail = $this->request('GET', '/sessions/'.$s2['id'], null, $this->token);
         $added = end($detail['recipes']);

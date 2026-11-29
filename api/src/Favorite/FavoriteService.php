@@ -19,6 +19,7 @@ use App\Http\ApiException;
 use App\Recipe\RecipeGenerator;
 use App\Repository\FavoriteRecipeRepository;
 use App\Repository\SessionRecipeRepository;
+use App\ShoppingList\ShoppingListService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -34,6 +35,7 @@ final class FavoriteService
         private readonly TurnRunner $turnRunner,
         private readonly EntityManagerInterface $em,
         private readonly RecipeGenerator $generator,
+        private readonly ShoppingListService $shoppingLists,
     ) {
     }
 
@@ -85,6 +87,8 @@ final class FavoriteService
             $sessionRecipe->decide(SessionRecipeStatus::Accepted); // passe la liste principale en outdated
             $this->em->persist($sessionRecipe);
             $this->favorites->incrementAcceptances($user, $recipeId);
+            $this->em->flush();
+            $this->shoppingLists->refreshMain($session);
 
             $text = \sprintf('❤️ « %s » ajoutée depuis tes favoris.', $recipe->getTitle());
             $message = new Message($session, null, MessageRole::System, $text, [['type' => 'text', 'text' => $text]]);

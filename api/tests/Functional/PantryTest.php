@@ -103,7 +103,7 @@ final class PantryTest extends ApiTestCase
         self::assertSame('shopping_list', $this->say('Mets la liste à jour')['messages'][1]['blocks'][0]['type']);
         $system = end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text'];
         self::assertStringContainsString('- Garde-manger, épices et basiques (set_pantry) : en a : cumin, sel ; bientôt fini : huile d\'olive.', $system);
-        self::assertStringContainsString('Pose alors UNE seule question groupée', $system); // prompt system_v10
+        self::assertStringContainsString('Pose alors UNE seule question groupée', $system); // depuis system_v10
     }
 
     public function testLeftoversAreDeductedAndExpiringOnesAreGivenToTheAi(): void

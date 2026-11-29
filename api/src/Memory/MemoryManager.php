@@ -161,6 +161,30 @@ final class MemoryManager
      * Retrouve un élément par sa valeur (comparaison normalisée). Pour une catégorie à valeur unique, la valeur
      * peut être omise.
      */
+    /**
+     * Détail facultatif (spec 11 A) : taille ou capacité d'un ustensile (« 4 L »). null efface.
+     *
+     * @param mixed $details {"taille": "…"} ou null
+     *
+     * @throws MemoryException validation_failed
+     */
+    public function setDetails(UserMemory $item, mixed $details): void
+    {
+        if (null === $details) {
+            $item->setDetails(null);
+
+            return;
+        }
+        if (MemoryCategory::Ustensile !== $item->getCategory()) {
+            throw new MemoryException('validation_failed', 'details are only accepted for the "ustensile" category.');
+        }
+        $size = \is_array($details) && \is_string($details['taille'] ?? null) ? trim($details['taille']) : null;
+        if (!\is_array($details) || [] !== array_diff(array_keys($details), ['taille']) || null === $size || '' === $size || mb_strlen($size) > 30) {
+            throw new MemoryException('validation_failed', 'details must be {"taille": "1 to 30 characters"} or null.');
+        }
+        $item->setDetails(['taille' => $size]);
+    }
+
     public function find(User $user, MemoryCategory $category, ?string $value): ?UserMemory
     {
         if (null === $value || '' === trim($value)) {

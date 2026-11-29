@@ -8,6 +8,8 @@ use App\Conversation\GenerationLogger;
 use App\Conversation\MemoryFormatter;
 use App\Conversation\SessionStateFormatter;
 use App\Entity\MemoryCategory;
+use App\Entity\Message;
+use App\Entity\MessageRole;
 use App\Entity\ShoppingSession;
 use App\Gemini\GeminiClient;
 use App\Gemini\GeminiException;
@@ -17,7 +19,9 @@ use App\Gemini\ThinkingLevels;
 use App\Ingredient\AccentRestorer;
 use App\Memory\MemoryManager;
 use App\Prompt\PromptLoader;
+use App\Repository\MessageRepository;
 use App\Repository\UserMemoryRepository;
+use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -58,6 +62,8 @@ final class RecipeGenerator
         private readonly PortionChecker $portions,
         #[Autowire(service: 'monolog.logger.recipe2shop')]
         private readonly LoggerInterface $appLogger,
+        private readonly MessageRepository $messages,
+        private readonly EntityManagerInterface $em,
     ) {
     }
 
@@ -126,6 +132,7 @@ final class RecipeGenerator
                         $errors[] = \sprintf('servings vaut %d, mais la consigne demande %d personnes : refais la recette pour exactement servings %d (une portion par personne, enfants compris).', $data['servings'], $servings, $servings);
                     }
                     array_push($errors, ...$this->portions->errors($data));
+                    array_push($errors, ...$this->equipmentErrors($session, $data['equipment']));
                     if (null !== $timeError = StepTimes::error($data)) {
                         $errors[] = $timeError;
                     }
@@ -225,7 +232,7 @@ final class RecipeGenerator
      *
      * @return list<string>
      */
-    private function validate(array $data, int $periodDays): array
+    public function validate(array $data, int $periodDays): array
     {
         $errors = [];
         foreach ($this->validator->validate($data, RecipeSchema::constraints($periodDays)) as $violation) {
@@ -290,6 +297,41 @@ final class RecipeGenerator
      *
      * @return list<string>
      */
+    /**
+     * Ustensile notable ni de base, ni en mémoire, ni cité par l'utilisateur dans la session (spec 11 A) : erreur
+     * renvoyée à Gemini pour le 2e essai (après, simple avertissement sur la carte).
+     *
+     * @param list<string> $equipmentList
+     *
+     * @return list<string>
+     */
+    private function equipmentErrors(ShoppingSession $session, array $equipmentList): array
+    {
+        $unknown = array_map(static fn (string $w): string => mb_substr($w, mb_strlen('Ustensile absent de ton profil : ')), $this->equipmentWarnings($session, $equipmentList));
+        if ([] === $unknown) {
+            return [];
+        }
+        $said = '';
+        // Messages enregistrés + message du tour en cours (persisté, pas encore écrit en base).
+        $pending = array_filter($this->em->getUnitOfWork()->getScheduledEntityInsertions(), static fn (object $e): bool => $e instanceof Message && $e->getSession() === $session);
+        foreach ([...$this->messages->findForSession($session), ...$pending] as $message) {
+            if (MessageRole::User === $message->getRole()) {
+                $said .= ' '.MemoryManager::normalize($message->getContent());
+            }
+        }
+        $unknown = array_values(array_filter($unknown, static fn (string $e): bool => !str_contains($said, MemoryManager::normalize($e))));
+        if ([] === $unknown) {
+            return [];
+        }
+        $owned = array_map(static fn ($item): string => $item->getValue().(null === ($item->getDetails()['taille'] ?? null) ? '' : ' ('.$item->getDetails()['taille'].')'), $this->memory->findInCategory($session->getUser(), MemoryCategory::Ustensile));
+
+        return [\sprintf(
+            'equipment : %s n\'est pas dans les ustensiles de l\'utilisateur (connus : %s ; poêle, casserole, saladier… sont supposés présents). Refais une recette qui s\'en passe, avec ses ustensiles.',
+            '« '.implode(' », « ', $unknown).' »',
+            [] === $owned ? 'aucun' : implode(', ', $owned),
+        )];
+    }
+
     public function equipmentWarnings(ShoppingSession $session, array $equipmentList): array
     {
         $owned = array_map(static fn ($item): string => MemoryManager::normalize($item->getValue()), $this->memory->findInCategory($session->getUser(), MemoryCategory::Ustensile));

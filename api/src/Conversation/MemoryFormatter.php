@@ -20,7 +20,8 @@ final class MemoryFormatter
     {
         $byCategory = [];
         foreach ($this->memory->findForUser($user) as $item) {
-            $byCategory[$item->getCategory()->value][] = $item->getValue();
+            $size = $item->getDetails()['taille'] ?? null; // ustensile : taille ou capacité
+            $byCategory[$item->getCategory()->value][] = $item->getValue().(null === $size ? '' : ' (taille : '.$size.')');
         }
 
         $lines = [];

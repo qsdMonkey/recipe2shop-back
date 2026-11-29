@@ -33,6 +33,10 @@ class InventoryItem
     #[ORM\Column(length: 10, nullable: true)]
     private ?string $unit;
 
+    /** Au congélateur : à décongeler la veille (rappels, spec 11 F). */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $frozen = false;
+
     public function __construct(ShoppingSession $session, string $label, ?float $quantity, ?string $unit)
     {
         $this->session = $session;
@@ -64,5 +68,15 @@ class InventoryItem
     public function getUnit(): ?string
     {
         return $this->unit;
+    }
+
+    public function isFrozen(): bool
+    {
+        return $this->frozen;
+    }
+
+    public function setFrozen(bool $frozen): void
+    {
+        $this->frozen = $frozen;
     }
 }

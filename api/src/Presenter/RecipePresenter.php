@@ -6,9 +6,16 @@ namespace App\Presenter;
 
 use App\Entity\Recipe;
 use App\Entity\SessionRecipe;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 final class RecipePresenter
 {
+    public function __construct(
+        #[Autowire('%app.user_timezone%')]
+        private readonly string $userTimezone = 'Europe/Paris',
+    ) {
+    }
+
     /**
      * Carte recette (bloc recipe sans "type", et éléments de SessionDetail.recipes) : état actuel.
      * $favorite : la recette est dans les favoris de l'utilisateur (état actuel, comme status).
@@ -21,6 +28,7 @@ final class RecipePresenter
             'status' => $sessionRecipe->getStatus()->value,
             'favorite' => $favorite,
             'suggested_day' => $sessionRecipe->getSuggestedDay(),
+            'planned_date' => $sessionRecipe->getPlannedDate(new \DateTimeZone($this->userTimezone))?->format('Y-m-d'),
             'cooked' => $sessionRecipe->isCooked(),
             'warnings' => $sessionRecipe->getWarnings(),
             'recipe' => $this->recipe($sessionRecipe->getRecipe()),
@@ -48,6 +56,8 @@ final class RecipePresenter
 
         return [
             'id' => $recipe->getId(),
+            'parent_id' => $recipe->getParent()?->getId(),
+            'source' => $recipe->getSource(),
             'title' => $recipe->getTitle(),
             'description' => $recipe->getDescription(),
             'servings' => $servings ?? $recipe->getServings(),

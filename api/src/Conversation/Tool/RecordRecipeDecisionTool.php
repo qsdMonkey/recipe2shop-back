@@ -7,6 +7,7 @@ namespace App\Conversation\Tool;
 use App\Entity\SessionRecipeStatus;
 use App\Repository\FavoriteRecipeRepository;
 use App\Repository\SessionRecipeRepository;
+use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -21,6 +22,7 @@ final class RecordRecipeDecisionTool implements ToolHandlerInterface
         private readonly SessionRecipeRepository $sessionRecipes,
         private readonly EntityManagerInterface $em,
         private readonly FavoriteRecipeRepository $favorites,
+        private readonly ShoppingListService $shoppingLists,
     ) {
     }
 
@@ -64,6 +66,8 @@ final class RecordRecipeDecisionTool implements ToolHandlerInterface
         $sessionRecipe->decide($decision, \is_string($args['comment'] ?? null) ? $args['comment'] : null);
         if (SessionRecipeStatus::Accepted === $decision) {
             $this->favorites->incrementAcceptances($context->user, (int) $sessionRecipe->getRecipe()->getId());
+            $this->em->flush();
+            $this->shoppingLists->refreshMain($context->session); // liste principale existante : recalculée
         }
         $this->em->flush();
 

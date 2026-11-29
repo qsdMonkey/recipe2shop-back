@@ -78,6 +78,15 @@ class Recipe
     #[ORM\Column(length: 50)]
     private string $promptVersion;
 
+    /** Variante (spec 11 E) : recette modifiée dont celle-ci est la copie ; null pour une recette d'origine. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Recipe $parent = null;
+
+    /** ai : générée ou modifiée par l'IA ; user : modifiée dans l'app. */
+    #[ORM\Column(length: 10, options: ['default' => 'ai'])]
+    private string $source = 'ai';
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -193,6 +202,59 @@ class Recipe
     public function replaceSteps(array $steps): void
     {
         $this->steps = array_values($steps);
+    }
+
+    public function getParent(): ?Recipe
+    {
+        return $this->parent;
+    }
+
+    public function getSource(): string
+    {
+        return $this->source;
+    }
+
+    public function getPromptVersion(): string
+    {
+        return $this->promptVersion;
+    }
+
+    /** Copie modifiée de $parent (variante). */
+    public function markAsVariantOf(Recipe $parent, string $source): void
+    {
+        $this->parent = $parent;
+        $this->source = $source;
+    }
+
+    /**
+     * Format tableau de la recette (celui de la génération), pour créer une variante ou la valider.
+     *
+     * @return array<string, mixed>
+     */
+    public function toData(): array
+    {
+        return [
+            'title' => $this->title,
+            'description' => $this->description,
+            'servings' => $this->servings,
+            'meals_covered' => $this->mealsCovered,
+            'meal_tags' => $this->mealTags,
+            'prep_time_min' => $this->prepTimeMin,
+            'cook_time_min' => $this->cookTimeMin,
+            'difficulty' => $this->difficulty,
+            'uses_inventory' => $this->usesInventory,
+            'ingredients' => array_values(array_map(static fn (RecipeIngredient $i): array => [
+                'name' => $i->getName(),
+                'quantity' => $i->getQuantity(),
+                'unit' => $i->getUnit(),
+                'category' => $i->getCategory(),
+                'optional' => $i->isOptional(),
+            ], $this->ingredients->toArray())),
+            'steps' => $this->steps,
+            'tips' => $this->tips,
+            'equipment' => $this->equipment,
+            'storage_tip' => $this->storageTip,
+        ];
     }
 
     public function getCreatedBy(): ?User
