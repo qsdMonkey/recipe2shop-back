@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Conversation;
 
 use App\Entity\InventoryItem;
+use App\Entity\PantryKind;
 use App\Entity\SessionRecipeStatus;
 use App\Entity\ShoppingSession;
+use App\Ingredient\IngredientMatcher;
+use App\Pantry\PantryService;
 use App\Repository\FavoriteRecipeRepository;
+use App\Repository\PantryItemRepository;
 use App\Repository\SessionRecipeRepository;
 use App\Repository\ShoppingListRepository;
-use App\Ingredient\IngredientMatcher;
 use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -28,6 +31,8 @@ final class SessionStateFormatter
         private readonly ShoppingListService $shoppingListService,
         private readonly IngredientMatcher $matcher,
         private readonly FavoriteRecipeRepository $favorites,
+        private readonly PantryItemRepository $pantryItems,
+        private readonly PantryService $pantry,
     ) {
     }
 
@@ -56,6 +61,7 @@ final class SessionStateFormatter
 
         $inventory = $this->em->getRepository(InventoryItem::class)->findBy(['session' => $session], ['id' => 'ASC']);
         $lines[] = '- Ce que l\'utilisateur a déjà (inventaire, set_inventory) : '.([] === $inventory ? 'rien de déclaré.' : implode(', ', array_map(self::formatInventory(...), $inventory)).'.');
+        array_push($lines, ...$this->pantryLines($session));
 
         $accepted = $pending = $rejected = [];
         $inSession = [];
@@ -81,13 +87,19 @@ final class SessionStateFormatter
         foreach ($this->shoppingLists->findForSession($session) as $list) {
             $counts = $this->shoppingListService->counts($list);
             $lists[] = \sprintf(
-                '%s « %s » (list_id %d, %d articles dont %d cochés%s)',
+                '%s « %s » (list_id %d, %d articles : %d à prendre, %d dans le caddie, %d pas trouvés%s)',
                 $list->getType()->value,
                 $list->getName(),
                 $list->getId(),
                 $counts['item_count'],
-                $counts['checked_count'],
-                $this->shoppingListService->isOutdated($list) ? ', PAS À JOUR : rappelle generate_shopping_list(main)' : '',
+                $counts['to_buy_count'],
+                $counts['in_cart_count'],
+                $counts['not_found_count'],
+                match (true) {
+                    $list->isFinished() => ', TERMINÉE : courses faites, lecture seule',
+                    $this->shoppingListService->isOutdated($list) => ', PAS À JOUR : rappelle generate_shopping_list(main)',
+                    default => '',
+                },
             );
         }
         $lines[] = '- Listes de courses : '.([] === $lists ? 'aucune.' : implode(' ; ', $lists).'.');
@@ -162,6 +174,43 @@ final class SessionStateFormatter
         asort($days);
 
         return array_map(static fn (string $name, int $d): string => \sprintf('%s %d j', $name, $d), array_keys($days), array_values($days));
+    }
+
+    /**
+     * Garde-manger : basiques par statut, restes de paquets non périmés (les plus urgents signalés).
+     *
+     * @return list<string>
+     */
+    private function pantryLines(ShoppingSession $session): array
+    {
+        $byStatus = ['have' => [], 'low' => [], 'out' => []];
+        foreach ($this->pantryItems->findForUser($session->getUser(), PantryKind::Staple) as $item) {
+            $byStatus[$item->getStatus()->value][] = $item->getLabel();
+        }
+        $parts = [];
+        foreach (['have' => 'en a', 'low' => 'bientôt fini', 'out' => 'plus du tout'] as $status => $label) {
+            if ([] !== $byStatus[$status]) {
+                $parts[] = $label.' : '.implode(', ', $byStatus[$status]);
+            }
+        }
+        $lines = ['- Garde-manger, épices et basiques (set_pantry) : '.([] === $parts ? 'rien de connu.' : implode(' ; ', $parts).'.')];
+
+        $soon = $this->pantry->today()->modify('+'.PantryService::EXPIRING_SOON_DAYS.' days');
+        $leftovers = [];
+        foreach ($this->pantry->usableLeftovers($session->getUser()) as $item) {
+            $leftovers[] = \sprintf(
+                '%s%s jusqu\'au %s%s',
+                $item->getLabel(),
+                null === $item->getQuantity() ? '' : ' ('.rtrim(rtrim(number_format($item->getQuantity(), 2, '.', ''), '0'), '.').' '.$item->getUnit().')',
+                $item->getExpiresAt()?->format('d/m') ?? '?',
+                null !== $item->getExpiresAt() && $item->getExpiresAt() <= $soon ? ' [À UTILISER EN PRIORITÉ]' : '',
+            );
+        }
+        if ([] !== $leftovers) {
+            $lines[] = '- Restes de paquets au garde-manger (déduits de la liste ; utilise-les dans les recettes) : '.implode(' ; ', $leftovers).'.';
+        }
+
+        return $lines;
     }
 
     private static function formatInventory(InventoryItem $item): string

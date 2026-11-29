@@ -1,222 +1,228 @@
 # Référentiel d'ingrédients (étape 6). Séparateur « ; ». Les alias sont séparés par « | ».
-# name;category;default_unit;shelf_life_days;avg_weight_per_piece_g;is_basic;aliases;portion_family
+# name;category;default_unit;shelf_life_days;avg_weight_per_piece_g;is_basic;aliases;portion_family;pack_size;pack_unit;pack_name;needs_thaw
 # shelf_life_days : durée de conservation indicative (frigo pour le frais, placard pour l'épicerie).
 # portion_family : famille de portion (contrôle des quantités par portion, App\Recipe\PortionRules). Vide = pas de contrôle.
+# is_basic : épice ou basique du placard (garde-manger « staple » : exclu de la liste si l'utilisateur en a).
+# pack_size, pack_unit, pack_name : conditionnement usuel (« 1 brique de 20 cl ») ; vide = vendu au poids ou à la pièce.
+# needs_thaw : 1 = viande ou poisson surgelé à décongeler la veille (rappel de décongélation).
 # Fruits et légumes
-ail;fruits_legumes;gousse;30;5;0;gousse d'ail|tete d'ail;
-oignon;fruits_legumes;piece;30;150;0;oignon jaune|oignons;legume
-oignon rouge;fruits_legumes;piece;30;150;0;;legume
-échalote;fruits_legumes;piece;30;30;0;echalote;legume
-oignon nouveau;fruits_legumes;botte;5;;0;cebette|ciboule;
-poireau;fruits_legumes;piece;10;250;0;;legume
-carotte;fruits_legumes;piece;21;100;0;;legume
-pommes de terre;fruits_legumes;g;30;150;0;patate|pommes de terre grenaille|pomme de terre grenaille|pomme de terre;pomme_de_terre
-patate douce;fruits_legumes;piece;21;300;0;;pomme_de_terre
-courgette;fruits_legumes;piece;7;250;0;;legume
-aubergine;fruits_legumes;piece;7;300;0;;legume
-poivron;fruits_legumes;piece;10;180;0;poivron rouge|poivron vert|poivron jaune;legume
-tomate;fruits_legumes;piece;7;120;0;;legume
-tomates cerises;fruits_legumes;g;7;;0;tomates cerises|tomate cerise;legume
-concombre;fruits_legumes;piece;7;350;0;;legume
-salade;fruits_legumes;piece;4;300;0;laitue|salade verte|batavia|feuille de chene;legume
-roquette;fruits_legumes;g;3;;0;;legume
-mâche;fruits_legumes;g;3;;0;mache;legume
-épinard frais;fruits_legumes;g;3;;0;pousse d'epinard|jeunes pousses d'epinard|epinard frais;legume
-brocoli;fruits_legumes;piece;5;400;0;brocolis;legume
-chou-fleur;fruits_legumes;piece;7;800;0;chou fleur|chou-fleur;legume
-chou;fruits_legumes;piece;14;1000;0;chou vert|chou blanc;legume
-chou rouge;fruits_legumes;piece;14;1000;0;;legume
-haricots verts;fruits_legumes;g;4;;0;haricots verts frais|haricot vert;legume
-petits pois frais;fruits_legumes;g;3;;0;petit pois frais;legume
-champignons de Paris;fruits_legumes;g;4;;0;champignon|champignons|champignon de paris;legume
-avocat;fruits_legumes;piece;5;200;0;;legume
-citron;fruits_legumes;piece;21;120;0;citron jaune;
-citron vert;fruits_legumes;piece;21;70;0;;
-orange;fruits_legumes;piece;14;200;0;;
-pomme;fruits_legumes;piece;21;180;0;;
-poire;fruits_legumes;piece;7;180;0;;
-banane;fruits_legumes;piece;5;120;0;;
-fraises;fruits_legumes;g;3;;0;fraise;
-framboises;fruits_legumes;g;2;;0;framboise;
-myrtilles;fruits_legumes;g;5;;0;myrtille;
-raisin;fruits_legumes;g;7;;0;;
-kiwi;fruits_legumes;piece;14;80;0;;
-mangue;fruits_legumes;piece;7;400;0;;
-ananas;fruits_legumes;piece;7;1200;0;;
-melon;fruits_legumes;piece;5;1000;0;;
-pêche;fruits_legumes;piece;4;150;0;peche;
-abricot;fruits_legumes;piece;4;50;0;;
-butternut;fruits_legumes;piece;30;1200;0;courge butternut|courge;legume
-potiron;fruits_legumes;g;30;;0;potimarron;legume
-navet;fruits_legumes;piece;14;150;0;;legume
-betterave cuite;fruits_legumes;piece;7;150;0;betterave;legume
-céleri;fruits_legumes;piece;14;;0;celeri branche|branche de celeri|celeri;legume
-fenouil;fruits_legumes;piece;7;300;0;;legume
-radis;fruits_legumes;botte;5;;0;radis;legume
-asperges;fruits_legumes;botte;3;;0;asperge;legume
-gingembre;fruits_legumes;g;21;;0;gingembre frais;
-persil;fruits_legumes;botte;5;;0;persil plat|persil frais;
-coriandre;fruits_legumes;botte;5;;0;coriandre fraiche;
-basilic;fruits_legumes;botte;5;;0;basilic frais;
-ciboulette;fruits_legumes;botte;5;;0;;
-menthe;fruits_legumes;botte;5;;0;menthe fraiche;
-aneth;fruits_legumes;botte;5;;0;;
-thym frais;fruits_legumes;botte;10;;0;;
-romarin frais;fruits_legumes;botte;10;;0;;
+ail;fruits_legumes;gousse;30;5;0;gousse d'ail|tete d'ail;;;;;0
+oignon;fruits_legumes;piece;30;150;0;oignon jaune|oignons;legume;;;;0
+oignon rouge;fruits_legumes;piece;30;150;0;;legume;;;;0
+échalote;fruits_legumes;piece;30;30;0;echalote;legume;;;;0
+oignon nouveau;fruits_legumes;botte;5;;0;cebette|ciboule;;;;;0
+poireau;fruits_legumes;piece;10;250;0;;legume;;;;0
+carotte;fruits_legumes;piece;21;100;0;;legume;;;;0
+pommes de terre;fruits_legumes;g;30;150;0;patate|pommes de terre grenaille|pomme de terre grenaille|pomme de terre;pomme_de_terre;;;;0
+patate douce;fruits_legumes;piece;21;300;0;;pomme_de_terre;;;;0
+courgette;fruits_legumes;piece;7;250;0;;legume;;;;0
+aubergine;fruits_legumes;piece;7;300;0;;legume;;;;0
+poivron;fruits_legumes;piece;10;180;0;poivron rouge|poivron vert|poivron jaune;legume;;;;0
+tomate;fruits_legumes;piece;7;120;0;;legume;;;;0
+tomates cerises;fruits_legumes;g;7;;0;tomates cerises|tomate cerise;legume;250;g;barquette;0
+concombre;fruits_legumes;piece;7;350;0;;legume;;;;0
+salade;fruits_legumes;piece;4;300;0;laitue|salade verte|batavia|feuille de chene;legume;;;;0
+roquette;fruits_legumes;g;3;;0;;legume;125;g;sachet;0
+mâche;fruits_legumes;g;3;;0;mache;legume;125;g;sachet;0
+épinard frais;fruits_legumes;g;3;;0;pousse d'epinard|jeunes pousses d'epinard|epinard frais;legume;300;g;sachet;0
+brocoli;fruits_legumes;piece;5;400;0;brocolis;legume;;;;0
+chou-fleur;fruits_legumes;piece;7;800;0;chou fleur|chou-fleur;legume;;;;0
+chou;fruits_legumes;piece;14;1000;0;chou vert|chou blanc;legume;;;;0
+chou rouge;fruits_legumes;piece;14;1000;0;;legume;;;;0
+haricots verts;fruits_legumes;g;4;;0;haricots verts frais|haricot vert;legume;;;;0
+petits pois frais;fruits_legumes;g;3;;0;petit pois frais;legume;;;;0
+champignons de Paris;fruits_legumes;g;4;;0;champignon|champignons|champignon de paris;legume;250;g;barquette;0
+avocat;fruits_legumes;piece;5;200;0;;legume;;;;0
+citron;fruits_legumes;piece;21;120;0;citron jaune;;;;;0
+citron vert;fruits_legumes;piece;21;70;0;;;;;;0
+orange;fruits_legumes;piece;14;200;0;;;;;;0
+pomme;fruits_legumes;piece;21;180;0;;;;;;0
+poire;fruits_legumes;piece;7;180;0;;;;;;0
+banane;fruits_legumes;piece;5;120;0;;;;;;0
+fraises;fruits_legumes;g;3;;0;fraise;;250;g;barquette;0
+framboises;fruits_legumes;g;2;;0;framboise;;125;g;barquette;0
+myrtilles;fruits_legumes;g;5;;0;myrtille;;125;g;barquette;0
+raisin;fruits_legumes;g;7;;0;;;;;;0
+kiwi;fruits_legumes;piece;14;80;0;;;;;;0
+mangue;fruits_legumes;piece;7;400;0;;;;;;0
+ananas;fruits_legumes;piece;7;1200;0;;;;;;0
+melon;fruits_legumes;piece;5;1000;0;;;;;;0
+pêche;fruits_legumes;piece;4;150;0;peche;;;;;0
+abricot;fruits_legumes;piece;4;50;0;;;;;;0
+butternut;fruits_legumes;piece;30;1200;0;courge butternut|courge;legume;;;;0
+potiron;fruits_legumes;g;30;;0;potimarron;legume;;;;0
+navet;fruits_legumes;piece;14;150;0;;legume;;;;0
+betterave cuite;fruits_legumes;piece;7;150;0;betterave;legume;;;;0
+céleri;fruits_legumes;piece;14;;0;celeri branche|branche de celeri|celeri;legume;;;;0
+fenouil;fruits_legumes;piece;7;300;0;;legume;;;;0
+radis;fruits_legumes;botte;5;;0;radis;legume;;;;0
+asperges;fruits_legumes;botte;3;;0;asperge;legume;;;;0
+gingembre;fruits_legumes;g;21;;0;gingembre frais;;;;;0
+persil;fruits_legumes;botte;5;;0;persil plat|persil frais;;;;;0
+coriandre;fruits_legumes;botte;5;;0;coriandre fraiche;;;;;0
+basilic;fruits_legumes;botte;5;;0;basilic frais;;;;;0
+ciboulette;fruits_legumes;botte;5;;0;;;;;;0
+menthe;fruits_legumes;botte;5;;0;menthe fraiche;;;;;0
+aneth;fruits_legumes;botte;5;;0;;;;;;0
+thym frais;fruits_legumes;botte;10;;0;;;;;;0
+romarin frais;fruits_legumes;botte;10;;0;;;;;;0
 # Boulangerie
-pain;boulangerie;piece;2;250;0;baguette|pain frais;
-pain de mie;boulangerie;piece;7;500;0;;
-pain burger;boulangerie;piece;5;80;0;pain a burger|pain hamburger|bun;
-pain complet;boulangerie;piece;4;500;0;;
-pain pita;boulangerie;piece;7;70;0;pita;
-tortilla de blé;boulangerie;piece;30;40;0;tortilla|wrap|tortillas|tortilla de ble;
-pâte à pizza;cremerie;piece;14;400;0;pate a pizza;
-pâte feuilletée;cremerie;piece;14;230;0;pate feuilletee;
-pâte brisée;cremerie;piece;14;230;0;pate brisee;
+pain;boulangerie;piece;2;250;0;baguette|pain frais;;;;;0
+pain de mie;boulangerie;piece;7;500;0;;;;;;0
+pain burger;boulangerie;piece;5;80;0;pain a burger|pain hamburger|bun;;;;;0
+pain complet;boulangerie;piece;4;500;0;;;;;;0
+pain pita;boulangerie;piece;7;70;0;pita;;;;;0
+tortilla de blé;boulangerie;piece;30;40;0;tortilla|wrap|tortillas|tortilla de ble;;;;;0
+pâte à pizza;cremerie;piece;14;400;0;pate a pizza;;;;;0
+pâte feuilletée;cremerie;piece;14;230;0;pate feuilletee;;;;;0
+pâte brisée;cremerie;piece;14;230;0;pate brisee;;;;;0
 # Boucherie / poissonnerie
-poulet;boucherie_poissonnerie;g;2;;0;blanc de poulet|filet de poulet|escalope de poulet|poulet emince|aiguillette de poulet|poitrine de poulet;viande
-cuisse de poulet;boucherie_poissonnerie;piece;2;250;0;haut de cuisse de poulet|pilon de poulet;viande_os
-poulet entier;boucherie_poissonnerie;piece;2;1500;0;;viande_os
-dinde;boucherie_poissonnerie;g;2;;0;escalope de dinde|filet de dinde;viande
-bœuf haché;boucherie_poissonnerie;g;1;;0;viande hachee|steak hache|viande hachee de boeuf|haché de boeuf|boeuf hache;hache
-bœuf;boucherie_poissonnerie;g;3;;0;boeuf a bourguignon|boeuf a braiser|paleron|steak|bavette|rumsteck|boeuf;viande
-veau;boucherie_poissonnerie;g;2;;0;escalope de veau;viande
-porc;boucherie_poissonnerie;g;3;;0;filet mignon|echine de porc|cote de porc|roti de porc;viande
-saucisse;boucherie_poissonnerie;piece;5;100;0;saucisse de toulouse|chipolata|merguez;
-lardons;boucherie_poissonnerie;g;10;;0;lardons|lardons fumes|lardon fume|lardon;charcuterie
-jambon blanc;boucherie_poissonnerie;tranche;5;45;0;jambon|jambon cuit;charcuterie
-jambon cru;boucherie_poissonnerie;tranche;14;20;0;;charcuterie
-chorizo;boucherie_poissonnerie;g;30;;0;;charcuterie
-agneau;boucherie_poissonnerie;g;3;;0;gigot|epaule d'agneau;viande
-saumon;boucherie_poissonnerie;g;2;;0;pave de saumon|filet de saumon;viande
-saumon fumé;boucherie_poissonnerie;tranche;10;25;0;saumon fume;charcuterie
-cabillaud;boucherie_poissonnerie;g;2;;0;dos de cabillaud|filet de cabillaud|poisson blanc|colin|lieu|merlu;viande
-thon frais;boucherie_poissonnerie;g;2;;0;;viande
-crevettes;boucherie_poissonnerie;g;2;;0;crevettes|crevette decortiquee|gambas|crevette;viande
-moules;boucherie_poissonnerie;g;1;;0;moules|moule;
+poulet;boucherie_poissonnerie;g;2;;0;blanc de poulet|filet de poulet|escalope de poulet|poulet emince|aiguillette de poulet|poitrine de poulet;viande;;;;0
+cuisse de poulet;boucherie_poissonnerie;piece;2;250;0;haut de cuisse de poulet|pilon de poulet;viande_os;;;;0
+poulet entier;boucherie_poissonnerie;piece;2;1500;0;;viande_os;;;;0
+dinde;boucherie_poissonnerie;g;2;;0;escalope de dinde|filet de dinde;viande;;;;0
+bœuf haché;boucherie_poissonnerie;g;1;;0;viande hachee|steak hache|viande hachee de boeuf|haché de boeuf|boeuf hache;hache;;;;0
+bœuf;boucherie_poissonnerie;g;3;;0;boeuf a bourguignon|boeuf a braiser|paleron|steak|bavette|rumsteck|boeuf;viande;;;;0
+veau;boucherie_poissonnerie;g;2;;0;escalope de veau;viande;;;;0
+porc;boucherie_poissonnerie;g;3;;0;filet mignon|echine de porc|cote de porc|roti de porc;viande;;;;0
+saucisse;boucherie_poissonnerie;piece;5;100;0;saucisse de toulouse|chipolata|merguez;;;;;0
+lardons;boucherie_poissonnerie;g;10;;0;lardons|lardons fumes|lardon fume|lardon;charcuterie;200;g;barquette;0
+jambon blanc;boucherie_poissonnerie;tranche;5;45;0;jambon|jambon cuit;charcuterie;4;tranche;paquet;0
+jambon cru;boucherie_poissonnerie;tranche;14;20;0;;charcuterie;;;;0
+chorizo;boucherie_poissonnerie;g;30;;0;;charcuterie;200;g;paquet;0
+agneau;boucherie_poissonnerie;g;3;;0;gigot|epaule d'agneau;viande;;;;0
+saumon;boucherie_poissonnerie;g;2;;0;pave de saumon|filet de saumon;viande;;;;0
+saumon fumé;boucherie_poissonnerie;tranche;10;25;0;saumon fume;charcuterie;4;tranche;paquet;0
+cabillaud;boucherie_poissonnerie;g;2;;0;dos de cabillaud|filet de cabillaud|poisson blanc|colin|lieu|merlu;viande;;;;0
+thon frais;boucherie_poissonnerie;g;2;;0;;viande;;;;0
+crevettes;boucherie_poissonnerie;g;2;;0;crevettes|crevette decortiquee|gambas|crevette;viande;200;g;barquette;0
+moules;boucherie_poissonnerie;g;1;;0;moules|moule;;;;;0
 # Crèmerie (frais)
-œuf;cremerie;piece;28;60;0;oeufs|oeuf frais|oeuf;oeuf
-lait;cremerie;ml;7;;0;lait demi-ecreme|lait entier;
-beurre;cremerie;g;30;;0;beurre doux|beurre demi-sel;
-crème fraîche;cremerie;cl;10;;0;creme|creme fraiche epaisse|creme liquide|creme fleurette|creme entiere|creme fraiche liquide|creme fraiche;creme
-yaourt nature;cremerie;piece;14;125;0;yaourt|yaourts;
-yaourt grec;cremerie;g;14;;0;;
-fromage blanc;cremerie;g;10;;0;;
-lait de coco;epicerie;ml;365;;0;creme de coco;
-emmental râpé;cremerie;g;21;;0;fromage rape|gruyere rape|emmental|gruyere|emmental rape;fromage
-parmesan;cremerie;g;30;;0;parmesan rape|parmigiano;fromage
-mozzarella;cremerie;piece;10;125;0;boule de mozzarella|mozzarella di bufala;fromage
-cheddar;cremerie;g;30;;0;cheddar rape;fromage
-feta;cremerie;g;14;;0;;fromage
-chèvre;cremerie;g;14;;0;fromage de chevre|buche de chevre|chevre;fromage
-comté;cremerie;g;30;;0;comte;fromage
-raclette;cremerie;g;21;;0;fromage a raclette;fromage
-ricotta;cremerie;g;7;;0;;fromage
-mascarpone;cremerie;g;10;;0;;fromage
-fromage frais;cremerie;g;14;;0;fromage a tartiner|philadelphia|saint moret;
-tofu;cremerie;g;14;;0;tofu ferme|tofu soyeux;viande
-gnocchis;cremerie;g;21;;0;gnocchis|gnocchi;feculent_frais
-pâtes fraîches;cremerie;g;10;;0;tagliatelle fraiche|tagliatelles fraiches|raviolis frais|ravioli|pate fraiche;feculent_frais
-houmous;cremerie;g;7;;0;;
+œuf;cremerie;piece;28;60;0;oeufs|oeuf frais|oeuf;oeuf;;;;0
+lait;cremerie;ml;7;;0;lait demi-ecreme|lait entier;;1;l;bouteille;0
+beurre;cremerie;g;30;;0;beurre doux|beurre demi-sel;;250;g;plaquette;0
+crème fraîche;cremerie;cl;10;;0;creme|creme fraiche epaisse|creme liquide|creme fleurette|creme entiere|creme fraiche liquide|creme fraiche;creme;20;cl;brique;0
+yaourt nature;cremerie;piece;14;125;0;yaourt|yaourts;;;;;0
+yaourt grec;cremerie;g;14;;0;;;500;g;pot;0
+fromage blanc;cremerie;g;10;;0;;;500;g;pot;0
+lait de coco;epicerie;ml;365;;0;creme de coco;;400;ml;boîte;0
+emmental râpé;cremerie;g;21;;0;fromage rape|gruyere rape|emmental|gruyere|emmental rape;fromage;200;g;sachet;0
+parmesan;cremerie;g;30;;0;parmesan rape|parmigiano;fromage;100;g;morceau;0
+mozzarella;cremerie;piece;10;125;0;boule de mozzarella|mozzarella di bufala;fromage;1;piece;boule;0
+cheddar;cremerie;g;30;;0;cheddar rape;fromage;200;g;paquet;0
+feta;cremerie;g;14;;0;;fromage;200;g;paquet;0
+chèvre;cremerie;g;14;;0;fromage de chevre|buche de chevre|chevre;fromage;180;g;bûche;0
+comté;cremerie;g;30;;0;comte;fromage;200;g;morceau;0
+raclette;cremerie;g;21;;0;fromage a raclette;fromage;;;;0
+ricotta;cremerie;g;7;;0;;fromage;250;g;pot;0
+mascarpone;cremerie;g;10;;0;;fromage;250;g;pot;0
+fromage frais;cremerie;g;14;;0;fromage a tartiner|philadelphia|saint moret;;150;g;pot;0
+tofu;cremerie;g;14;;0;tofu ferme|tofu soyeux;viande;200;g;bloc;0
+gnocchis;cremerie;g;21;;0;gnocchis|gnocchi;feculent_frais;500;g;paquet;0
+pâtes fraîches;cremerie;g;10;;0;tagliatelle fraiche|tagliatelles fraiches|raviolis frais|ravioli|pate fraiche;feculent_frais;250;g;paquet;0
+houmous;cremerie;g;7;;0;;;200;g;pot;0
 # Épicerie salée
-riz;epicerie;g;365;;0;riz basmati|riz thai|riz long|riz rond|riz arborio|riz a risotto|riz complet;feculent
-pâtes;epicerie;g;365;;0;pates|spaghetti|penne|coquillette|coquillettes|fusilli|tagliatelle|tagliatelles|macaroni|farfalle|linguine|pate penne|pates seches|pate;feculent
-nouilles;epicerie;g;365;;0;nouilles|nouilles chinoises|nouille de riz|nouilles de riz|nouilles udon|vermicelle de riz|nouille;feculent
-semoule;epicerie;g;365;;0;couscous|semoule de couscous;feculent
-quinoa;epicerie;g;365;;0;;feculent
-boulgour;epicerie;g;365;;0;;feculent
-lentilles;epicerie;g;365;;0;lentilles|lentille verte|lentilles vertes|lentille corail|lentilles corail|lentille;feculent
-pois chiches;epicerie;g;730;;0;pois chiches|pois chiches en boite|pois chiche;legumineuse
-haricots rouges;epicerie;g;730;;0;haricots rouges|haricots rouges en boite|haricot rouge;legumineuse
-haricots blancs;epicerie;g;730;;0;haricots blancs|flageolet|flageolets|haricot blanc;legumineuse
-maïs;epicerie;g;730;;0;mais en boite|mais doux|mais;legume
-tomates concassées;epicerie;boite;730;400;0;tomates concassees|tomate pelee|tomates pelees|pulpe de tomate|tomate en boite|tomate concassee;legume
-coulis de tomate;epicerie;ml;730;;0;passata|sauce tomate|coulis;
-concentré de tomate;epicerie;g;730;;0;double concentre de tomate|concentre de tomate;
-thon en boîte;epicerie;g;1095;;0;thon|thon au naturel|miette de thon|thon en boite;viande
-sardine en boîte;epicerie;boite;1095;;0;sardines|sardine|sardine en boite;
-olives;epicerie;g;365;;0;olives|olive noire|olive verte|olive;
-cornichons;epicerie;g;365;;0;cornichons|cornichon;
-câpres;epicerie;g;365;;0;capres|capre;
-bouillon;epicerie;piece;730;10;0;cube de bouillon|bouillon de legumes|bouillon de volaille|bouillon cube|fond de volaille;
-sauce soja;epicerie;ml;365;;0;sauce soja salee|tamari;
-moutarde;epicerie;g;365;;0;moutarde de dijon|moutarde a l'ancienne;
-mayonnaise;epicerie;g;180;;0;mayo;
-ketchup;epicerie;g;365;;0;;
-pesto;epicerie;g;30;;0;pesto vert|pesto rosso;
-curry;epicerie;cac;730;;0;curry en poudre|poudre de curry;
-pâte de curry;epicerie;g;180;;0;pate de curry rouge|pate de curry vert;
-cumin;epicerie;cac;730;;0;cumin en poudre;
-paprika;epicerie;cac;730;;0;paprika fume;
-curcuma;epicerie;cac;730;;0;;
-cannelle;epicerie;cac;730;;0;cannelle en poudre;
-piment;epicerie;cac;730;;0;piment d'espelette|piment en poudre|piment de cayenne|flocons de piment;
-herbes de Provence;epicerie;cac;730;;0;herbes de provence sechees;
-origan;epicerie;cac;730;;0;origan seche;
-thym séché;epicerie;cac;730;;0;thym|thym seche;
-laurier;epicerie;piece;730;;0;feuille de laurier;
-noix de muscade;epicerie;pincee;730;;0;muscade;
-ras el hanout;epicerie;cac;730;;0;;
-gingembre en poudre;epicerie;cac;730;;0;;
-graines de sésame;epicerie;g;365;;0;sesame|graines de sesame;
-noix de cajou;epicerie;g;365;;0;cajou;
-amandes;epicerie;g;365;;0;amandes|amande effilee|poudre d'amande|amande;
-noix;epicerie;g;365;;0;cerneaux de noix;
-pignons de pin;epicerie;g;365;;0;pignons|pignon de pin;
-cacahuète;epicerie;g;365;;0;arachide|cacahuetes|cacahuete;
-beurre de cacahuète;epicerie;g;365;;0;beurre de cacahuete;
-chapelure;epicerie;g;365;;0;panko;
-fécule de maïs;epicerie;g;730;;0;maizena|fecule de mais;
-levure chimique;epicerie;sachet;730;11;0;levure;
-vinaigre balsamique;epicerie;ml;730;;0;balsamique|creme de balsamique;
+riz;epicerie;g;365;;0;riz basmati|riz thai|riz long|riz rond|riz arborio|riz a risotto|riz complet;feculent;1;kg;paquet;0
+pâtes;epicerie;g;365;;0;pates|spaghetti|penne|coquillette|coquillettes|fusilli|tagliatelle|tagliatelles|macaroni|farfalle|linguine|pate penne|pates seches|pate;feculent;500;g;paquet;0
+nouilles;epicerie;g;365;;0;nouilles|nouilles chinoises|nouille de riz|nouilles de riz|nouilles udon|vermicelle de riz|nouille;feculent;250;g;paquet;0
+semoule;epicerie;g;365;;0;couscous|semoule de couscous;feculent;500;g;paquet;0
+quinoa;epicerie;g;365;;0;;feculent;500;g;paquet;0
+boulgour;epicerie;g;365;;0;;feculent;500;g;paquet;0
+lentilles;epicerie;g;365;;0;lentilles|lentille verte|lentilles vertes|lentille corail|lentilles corail|lentille;feculent;500;g;paquet;0
+pois chiches;epicerie;g;730;;0;pois chiches|pois chiches en boite|pois chiche;legumineuse;240;g;boîte;0
+haricots rouges;epicerie;g;730;;0;haricots rouges|haricots rouges en boite|haricot rouge;legumineuse;240;g;boîte;0
+haricots blancs;epicerie;g;730;;0;haricots blancs|flageolet|flageolets|haricot blanc;legumineuse;240;g;boîte;0
+maïs;epicerie;g;730;;0;mais en boite|mais doux|mais;legume;140;g;boîte;0
+tomates concassées;epicerie;boite;730;400;0;tomates concassees|tomate pelee|tomates pelees|pulpe de tomate|tomate en boite|tomate concassee;legume;;;;0
+coulis de tomate;epicerie;ml;730;;0;passata|sauce tomate|coulis;;500;ml;bouteille;0
+concentré de tomate;epicerie;g;730;;0;double concentre de tomate|concentre de tomate;;70;g;boîte;0
+thon en boîte;epicerie;g;1095;;0;thon|thon au naturel|miette de thon|thon en boite;viande;140;g;boîte;0
+sardine en boîte;epicerie;boite;1095;;0;sardines|sardine|sardine en boite;;;;;0
+olives;epicerie;g;365;;0;olives|olive noire|olive verte|olive;;150;g;bocal;0
+cornichons;epicerie;g;365;;0;cornichons|cornichon;;200;g;bocal;0
+câpres;epicerie;g;365;;0;capres|capre;;60;g;bocal;0
+bouillon;epicerie;piece;730;10;1;cube de bouillon|bouillon de legumes|bouillon de volaille|bouillon cube|fond de volaille;;1;piece;cube;0
+sauce soja;epicerie;ml;365;;1;sauce soja salee|tamari;;250;ml;bouteille;0
+moutarde;epicerie;g;365;;1;moutarde de dijon|moutarde a l'ancienne;;200;g;pot;0
+mayonnaise;epicerie;g;180;;1;mayo;;250;g;pot;0
+ketchup;epicerie;g;365;;1;;;500;g;flacon;0
+pesto;epicerie;g;30;;0;pesto vert|pesto rosso;;190;g;pot;0
+curry;epicerie;cac;730;;1;curry en poudre|poudre de curry;;;;;0
+pâte de curry;epicerie;g;180;;0;pate de curry rouge|pate de curry vert;;;;;0
+cumin;epicerie;cac;730;;1;cumin en poudre;;;;;0
+paprika;epicerie;cac;730;;1;paprika fume;;;;;0
+curcuma;epicerie;cac;730;;1;;;;;;0
+cannelle;epicerie;cac;730;;1;cannelle en poudre;;;;;0
+piment;epicerie;cac;730;;1;piment d'espelette|piment en poudre|piment de cayenne|flocons de piment;;;;;0
+herbes de Provence;epicerie;cac;730;;1;herbes de provence sechees;;;;;0
+origan;epicerie;cac;730;;1;origan seche;;;;;0
+thym séché;epicerie;cac;730;;1;thym|thym seche;;;;;0
+laurier;epicerie;piece;730;;1;feuille de laurier;;;;;0
+noix de muscade;epicerie;pincee;730;;1;muscade;;;;;0
+ras el hanout;epicerie;cac;730;;1;;;;;;0
+gingembre en poudre;epicerie;cac;730;;1;;;;;;0
+graines de sésame;epicerie;g;365;;1;sesame|graines de sesame;;;;;0
+noix de cajou;epicerie;g;365;;0;cajou;;;;;0
+amandes;epicerie;g;365;;0;amandes|amande effilee|poudre d'amande|amande;;;;;0
+noix;epicerie;g;365;;0;cerneaux de noix;;;;;0
+pignons de pin;epicerie;g;365;;0;pignons|pignon de pin;;;;;0
+cacahuète;epicerie;g;365;;0;arachide|cacahuetes|cacahuete;;;;;0
+beurre de cacahuète;epicerie;g;365;;0;beurre de cacahuete;;;;;0
+chapelure;epicerie;g;365;;1;panko;;250;g;paquet;0
+fécule de maïs;epicerie;g;730;;1;maizena|fecule de mais;;;;;0
+levure chimique;epicerie;sachet;730;11;1;levure;;;;;0
+vinaigre balsamique;epicerie;ml;730;;1;balsamique|creme de balsamique;;50;cl;bouteille;0
 # Épicerie sucrée
-sucre;epicerie_sucree;g;730;;0;sucre en poudre|sucre blanc|sucre roux|cassonade;
-sucre vanillé;epicerie_sucree;sachet;730;7;0;sucre vanilline|sucre vanille;
-farine;epicerie_sucree;g;365;;0;farine de ble|farine t45|farine t55;
-chocolat noir;epicerie_sucree;g;365;;0;chocolat|chocolat patissier|pepites de chocolat;
-cacao;epicerie_sucree;g;365;;0;cacao en poudre;
-miel;epicerie_sucree;g;730;;0;;
-confiture;epicerie_sucree;g;365;;0;;
-sirop d'érable;epicerie_sucree;ml;365;;0;sirop d'erable;
-flocons d'avoine;epicerie_sucree;g;365;;0;avoine;
-céréales;epicerie_sucree;g;180;;0;cereales;
-biscuits;epicerie_sucree;g;180;;0;biscuits|petit beurre|speculoos|biscuit;
-compote;epicerie_sucree;piece;365;100;0;compotes|gourde de compote;
-raisins secs;epicerie_sucree;g;365;;0;raisins secs|raisin sec;
-vanille;epicerie_sucree;piece;730;;0;gousse de vanille|extrait de vanille;
+sucre;epicerie_sucree;g;730;;1;sucre en poudre|sucre blanc|sucre roux|cassonade;;1;kg;paquet;0
+sucre vanillé;epicerie_sucree;sachet;730;7;1;sucre vanilline|sucre vanille;;;;;0
+farine;epicerie_sucree;g;365;;1;farine de ble|farine t45|farine t55;;1;kg;paquet;0
+chocolat noir;epicerie_sucree;g;365;;0;chocolat|chocolat patissier|pepites de chocolat;;100;g;tablette;0
+cacao;epicerie_sucree;g;365;;0;cacao en poudre;;;;;0
+miel;epicerie_sucree;g;730;;1;;;250;g;pot;0
+confiture;epicerie_sucree;g;365;;0;;;;;;0
+sirop d'érable;epicerie_sucree;ml;365;;0;sirop d'erable;;;;;0
+flocons d'avoine;epicerie_sucree;g;365;;0;avoine;;500;g;paquet;0
+céréales;epicerie_sucree;g;180;;0;cereales;;;;;0
+biscuits;epicerie_sucree;g;180;;0;biscuits|petit beurre|speculoos|biscuit;;;;;0
+compote;epicerie_sucree;piece;365;100;0;compotes|gourde de compote;;;;;0
+raisins secs;epicerie_sucree;g;365;;0;raisins secs|raisin sec;;;;;0
+vanille;epicerie_sucree;piece;730;;0;gousse de vanille|extrait de vanille;;;;;0
 # Surgelés
-petits pois surgelés;surgeles;g;180;;0;petits pois|petit pois|petits pois surgeles|petit pois surgele;legume
-épinards surgelés;surgeles;g;180;;0;epinards|epinard|epinards hachés|epinards surgeles|epinard surgele;legume
-haricots verts surgelés;surgeles;g;180;;0;haricots verts surgeles|haricot vert surgele;legume
-légumes surgelés;surgeles;g;180;;0;poelee de legumes|melange de legumes surgeles|legumes pour wok|legumes surgeles;legume
-frites surgelées;surgeles;g;180;;0;frites|frites surgelees;pomme_de_terre
-poisson pané;surgeles;piece;180;50;0;poissons panes|poisson pane;viande
-glace;surgeles;ml;180;;0;creme glacee;
+petits pois surgelés;surgeles;g;180;;0;petits pois|petit pois|petits pois surgeles|petit pois surgele;legume;1;kg;sachet;0
+épinards surgelés;surgeles;g;180;;0;epinards|epinard|epinards hachés|epinards surgeles|epinard surgele;legume;750;g;sachet;0
+haricots verts surgelés;surgeles;g;180;;0;haricots verts surgeles|haricot vert surgele;legume;1;kg;sachet;0
+légumes surgelés;surgeles;g;180;;0;poelee de legumes|melange de legumes surgeles|legumes pour wok|legumes surgeles;legume;750;g;sachet;0
+frites surgelées;surgeles;g;180;;0;frites|frites surgelees;pomme_de_terre;1;kg;sachet;0
+crevettes surgelées;surgeles;g;180;;0;crevettes congelees|crevette surgelee|crevettes surgelees;viande;400;g;sachet;1
+filet de poisson surgelé;surgeles;g;180;;0;cabillaud surgele|colin surgele|filets de poisson surgeles|poisson surgele|filet de cabillaud surgele;viande;400;g;sachet;1
+poulet surgelé;surgeles;g;180;;0;aiguillettes de poulet surgelees|blanc de poulet surgele|poulet congele;viande;;;;1
+poisson pané;surgeles;piece;180;50;0;poissons panes|poisson pane;viande;;;;0
+glace;surgeles;ml;180;;0;creme glacee;;;;;0
 # Boissons
-eau gazeuse;boissons;l;365;;0;;
-jus d'orange;boissons;l;10;;0;;
-vin blanc;boissons;ml;365;;0;;
-vin rouge;boissons;ml;365;;0;;
-bière;boissons;piece;180;;0;bieres|biere;
-soda;boissons;l;180;;0;coca;
-café;boissons;g;180;;0;cafe;
-thé;boissons;piece;730;;0;sachet de the|the;
+eau gazeuse;boissons;l;365;;0;;;;;;0
+jus d'orange;boissons;l;10;;0;;;;;;0
+vin blanc;boissons;ml;365;;0;;;75;cl;bouteille;0
+vin rouge;boissons;ml;365;;0;;;75;cl;bouteille;0
+bière;boissons;piece;180;;0;bieres|biere;;;;;0
+soda;boissons;l;180;;0;coca;;;;;0
+café;boissons;g;180;;0;cafe;;;;;0
+thé;boissons;piece;730;;0;sachet de the|the;;;;;0
 # Hygiène / entretien
-papier toilette;hygiene_entretien;piece;3650;;0;pq|papier wc;
-essuie-tout;hygiene_entretien;piece;3650;;0;sopalin;
-liquide vaisselle;hygiene_entretien;piece;3650;;0;;
-lessive;hygiene_entretien;piece;3650;;0;;
-éponge;hygiene_entretien;piece;3650;;0;eponges|eponge;
-sac poubelle;hygiene_entretien;piece;3650;;0;sacs poubelle;
-dentifrice;hygiene_entretien;piece;3650;;0;;
-gel douche;hygiene_entretien;piece;3650;;0;savon;
-papier aluminium;hygiene_entretien;piece;3650;;0;aluminium;
-film alimentaire;hygiene_entretien;piece;3650;;0;;
+papier toilette;hygiene_entretien;piece;3650;;0;pq|papier wc;;;;;0
+essuie-tout;hygiene_entretien;piece;3650;;0;sopalin;;;;;0
+liquide vaisselle;hygiene_entretien;piece;3650;;0;;;;;;0
+lessive;hygiene_entretien;piece;3650;;0;;;;;;0
+éponge;hygiene_entretien;piece;3650;;0;eponges|eponge;;;;;0
+sac poubelle;hygiene_entretien;piece;3650;;0;sacs poubelle;;;;;0
+dentifrice;hygiene_entretien;piece;3650;;0;;;;;;0
+gel douche;hygiene_entretien;piece;3650;;0;savon;;;;;0
+papier aluminium;hygiene_entretien;piece;3650;;0;aluminium;;;;;0
+film alimentaire;hygiene_entretien;piece;3650;;0;;;;;;0
 # Produits de base (« à vérifier dans tes placards »)
-sel;epicerie;pincee;3650;;1;sel fin|gros sel|fleur de sel;
-poivre;epicerie;pincee;3650;;1;poivre noir|poivre moulu;
-huile d'olive;epicerie;cas;730;;1;huile;
-huile neutre;epicerie;cas;730;;1;huile de tournesol|huile vegetale|huile de colza;
-huile de sésame;epicerie;cas;365;;1;;
-vinaigre;epicerie;cas;730;;1;vinaigre de vin|vinaigre de cidre|vinaigre de riz;
-eau;boissons;ml;3650;;1;eau froide|eau chaude|eau bouillante;
+sel;epicerie;pincee;3650;;1;sel fin|gros sel|fleur de sel;;;;;0
+poivre;epicerie;pincee;3650;;1;poivre noir|poivre moulu;;;;;0
+huile d'olive;epicerie;cas;730;;1;huile;;75;cl;bouteille;0
+huile neutre;epicerie;cas;730;;1;huile de tournesol|huile vegetale|huile de colza;;1;l;bouteille;0
+huile de sésame;epicerie;cas;365;;1;;;;;;0
+vinaigre;epicerie;cas;730;;1;vinaigre de vin|vinaigre de cidre|vinaigre de riz;;;;;0
+eau;boissons;ml;3650;;1;eau froide|eau chaude|eau bouillante;;;;;0

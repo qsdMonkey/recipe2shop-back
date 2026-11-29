@@ -7,11 +7,11 @@ namespace App\Conversation\Tool;
 use App\Entity\ShoppingItemOrigin;
 use App\Ingredient\AccentRestorer;
 use App\Ingredient\IngredientMatcher;
-use App\Recipe\WeightRule;
-use App\ShoppingList\Units;
 use App\Recipe\RecipeVocabulary;
+use App\Recipe\WeightRule;
 use App\Repository\ShoppingListRepository;
 use App\ShoppingList\ShoppingListService;
+use App\ShoppingList\Units;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** add_list_items({list_id, items}) : « ajoute du PQ », liste d'appoint ou de fête. */
@@ -67,6 +67,9 @@ final class AddListItemsTool implements ToolHandlerInterface
         $list = \is_int($args['list_id'] ?? null) ? $this->lists->find($args['list_id']) : null;
         if (null === $list || $list->getSession() !== $context->session) {
             return ToolResult::error('Liste introuvable dans cette session (vérifie list_id dans l\'état de la session).');
+        }
+        if ($list->isFinished()) {
+            return ToolResult::error('Cette liste est terminée (courses faites, lecture seule). Pour ce qui manque, crée une liste top_up avec generate_shopping_list.');
         }
         $items = $args['items'] ?? null;
         if (!\is_array($items) || [] === $items || \count($items) > self::MAX_ITEMS) {

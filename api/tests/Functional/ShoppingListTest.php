@@ -77,11 +77,19 @@ final class ShoppingListTest extends ApiTestCase
         $cumin = array_values(array_filter($list['sections'][2]['items'], static fn (array $i): bool => 'cumin' === $i['label']));
         self::assertEqualsCanonicalizing(['cac', 'pincee'], array_column($cumin, 'unit'));
 
-        // Produits de base à part ; « déjà chez toi » pour ce que couvre l'inventaire.
-        self::assertSame(['huile d\'olive'], array_column($list['basics'], 'label'));
-        self::assertSame(['sel'], array_column($list['already_have'], 'label'));
-        self::assertSame(8, $list['item_count']);
-        self::assertSame(0, $list['checked_count']);
+        // Liste v2 : plus de rubrique « basics » ; un basique au statut inconnu est à acheter, « déjà chez toi » pour
+        // ce que couvre l'inventaire.
+        self::assertArrayNotHasKey('basics', $list);
+        self::assertSame([['label' => 'sel', 'reason' => 'inventory']], array_map(static fn (array $a): array => ['label' => $a['label'], 'reason' => $a['reason']], $list['already_have']));
+        self::assertSame(['quantity' => 1, 'unit' => 'bouteille', 'label' => '1 bouteille de 75 cl'], $items['huile d\'olive']['purchase']);
+        self::assertSame([9, 0, 9, 0, 0], [$list['item_count'], $list['checked_count'], $list['to_buy_count'], $list['in_cart_count'], $list['not_found_count']]);
+
+        // Conditionnements : ce qu'on achète, ce que les recettes utilisent, le reste du paquet.
+        self::assertSame(['quantity' => 2, 'unit' => 'brique', 'label' => '2 briques de 20 cl'], $items['crème fraîche']['purchase']);
+        self::assertSame([['quantity' => 30, 'unit' => 'cl'], ['quantity' => 10, 'unit' => 'cl']], [$items['crème fraîche']['used'], $items['crème fraîche']['leftover']]);
+        self::assertSame(['1 paquet de 1 kg', ['quantity' => 600, 'unit' => 'g']], [$items['riz']['purchase']['label'], $items['riz']['leftover']]);
+        self::assertSame([null, ['quantity' => 600, 'unit' => 'g'], null], [$items['oignon']['purchase'], $items['oignon']['used'], $items['oignon']['leftover']]); // vendu au poids
+        self::assertSame('to_buy', $items['oignon']['status']);
 
         // Ordre alphabétique dans un rayon.
         self::assertSame(['coriandre', 'oignon', 'persil', 'pommes de terre'], array_column($list['sections'][0]['items'], 'label'));
@@ -96,7 +104,8 @@ final class ShoppingListTest extends ApiTestCase
 
         $checked = $this->request('PATCH', $base.'/items/'.$items['oignon']['id'], ['checked' => true], $this->token);
         self::assertResponseIsSuccessful();
-        self::assertSame(['item_count' => 3, 'checked_count' => 1], $checked['list']);
+        self::assertSame(['item_count' => 3, 'checked_count' => 1, 'to_buy_count' => 2, 'in_cart_count' => 1, 'not_found_count' => 0], $checked['list']);
+        self::assertSame('in_cart', $checked['item']['status']);
         $this->request('DELETE', $base.'/items/'.$items['ail']['id'], null, $this->token);
         self::assertResponseStatusCodeSame(204);
         $manual = $this->request('POST', $base.'/items', ['label' => 'Lait', 'quantity' => 1, 'unit' => 'l'], $this->token);
@@ -127,11 +136,20 @@ final class ShoppingListTest extends ApiTestCase
         self::assertResponseStatusCodeSame(409);
         self::assertSame('recipe_item_readonly', $body['error']);
 
-        // Produit de base coché : réponse {item, list}, compteurs inchangés (hors basics).
-        $body = $this->request('PATCH', $base.'/items/'.$list['basics'][0]['id'], ['checked' => true], $this->token);
+        // États d'un article (status l'emporte sur checked), y compris sur un article calculé.
+        $oil = $this->itemsByLabel($list)['huile d\'olive'];
+        $body = $this->request('PATCH', $base.'/items/'.$oil['id'], ['checked' => true], $this->token);
         self::assertResponseIsSuccessful();
-        self::assertTrue($body['item']['checked']);
-        self::assertSame(['item_count' => 1, 'checked_count' => 0], $body['list']);
+        self::assertSame([true, 'in_cart'], [$body['item']['checked'], $body['item']['status']]);
+        self::assertSame(['item_count' => 2, 'checked_count' => 1, 'to_buy_count' => 1, 'in_cart_count' => 1, 'not_found_count' => 0], $body['list']);
+        $body = $this->request('PATCH', $base.'/items/'.$onion['id'], ['status' => 'not_found', 'checked' => true], $this->token);
+        self::assertSame([false, 'not_found'], [$body['item']['checked'], $body['item']['status']]);
+        $this->request('PATCH', $base.'/items/'.$onion['id'], ['status' => 'perdu'], $this->token);
+        self::assertResponseStatusCodeSame(422);
+        // Tri : à prendre, pas trouvé, dans le caddie.
+        $this->request('POST', $base.'/items', ['label' => 'cumin'], $this->token);
+        $epicerie = array_values(array_filter($this->request('GET', $base, null, $this->token)['sections'], static fn (array $s): bool => 'epicerie' === $s['category']))[0];
+        self::assertSame(['cumin', 'huile d\'olive'], array_column($epicerie['items'], 'label'));
 
         $first = $this->request('POST', $base.'/items', ['label' => 'Papier toilette'], $this->token);
         self::assertResponseStatusCodeSame(201);
@@ -176,23 +194,23 @@ final class ShoppingListTest extends ApiTestCase
         self::assertResponseIsSuccessful();
         self::assertResponseHeaderSame('content-type', 'text/plain; charset=utf-8');
         self::assertSame(<<<TXT
-            Courses de la semaine (6 articles)
+            Courses de la semaine (8 articles)
 
             Fruits et légumes
             - coriandre : 1 botte (facultatif)
             - oignon : 450 g
 
             Crèmerie
-            - crème fraîche : 20 cl
+            - crème fraîche : 1 brique de 20 cl
 
             Épicerie
             - cumin : 1 c. à c.
-            - haricots rouges : 800 g
+            - haricots rouges : 4 boîtes de 240 g
+            - poivre
+            - sel
 
             Hygiène et entretien
             - PQ
-
-            À vérifier dans tes placards : poivre, sel
 
             TXT, $this->client->getResponse()->getContent());
 
@@ -223,12 +241,12 @@ final class ShoppingListTest extends ApiTestCase
         self::assertSame('assistant', $list['sections'][0]['items'][0]['origin']);
 
         $detail = $this->request('GET', '/sessions/'.$this->session['id'], null, $this->token);
-        self::assertSame([['id' => $listId, 'type' => 'event', 'name' => 'Apéro samedi (10 pers.)', 'item_count' => 3, 'checked_count' => 0]], $detail['shopping_lists']);
+        self::assertSame([['id' => $listId, 'type' => 'event', 'name' => 'Apéro samedi (10 pers.)', 'status' => 'active', 'item_count' => 3, 'checked_count' => 0, 'to_buy_count' => 3, 'in_cart_count' => 0, 'not_found_count' => 0]], $detail['shopping_lists']);
 
         // Le contexte de l'IA connaît la liste.
         FakeGemini::queueText('OK');
         $this->say('Merci');
-        self::assertStringContainsString('event « Apéro samedi (10 pers.) » (list_id '.$listId.', 3 articles dont 0 cochés)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']);
+        self::assertStringContainsString('event « Apéro samedi (10 pers.) » (list_id '.$listId.', 3 articles : 3 à prendre, 0 dans le caddie, 0 pas trouvés)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']);
     }
 
     public function testMainListWithoutAcceptedRecipeIsRefusedToTheAssistant(): void
@@ -323,6 +341,8 @@ final class ShoppingListTest extends ApiTestCase
     /** @return array<string, mixed> */
     private function generateMainList(): array
     {
+        // 1er appel : question groupée sur les basiques si besoin (pantry_check_needed) ; 2e appel : la liste.
+        FakeGemini::queueFunctionCall('generate_shopping_list', ['type' => 'main']);
         FakeGemini::queueFunctionCall('generate_shopping_list', ['type' => 'main']);
         FakeGemini::queueText('Voici ta liste.');
         $turn = $this->say('Fais-moi la liste de courses');

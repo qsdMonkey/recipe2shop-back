@@ -7,6 +7,7 @@ namespace App\Conversation\Tool;
 use App\Entity\ShoppingListType;
 use App\Http\ApiException;
 use App\Presenter\ShoppingListPresenter;
+use App\ShoppingList\ShoppingListBuilder;
 use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -21,6 +22,7 @@ final class GenerateShoppingListTool implements ToolHandlerInterface
         private readonly ShoppingListService $service,
         private readonly ShoppingListPresenter $presenter,
         private readonly EntityManagerInterface $em,
+        private readonly ShoppingListBuilder $builder,
     ) {
     }
 
@@ -33,7 +35,7 @@ final class GenerateShoppingListTool implements ToolHandlerInterface
     {
         return [
             'description' => 'Crée une liste de courses, affichée en carte. main : la liste principale, CALCULÉE PAR L\'APPLICATION depuis les recettes acceptées '
-                .'(quantités additionnées, inventaire déduit) ; rappelle-la pour la mettre à jour après un changement de recettes. '
+                .'(quantités additionnées, inventaire et garde-manger déduits, conditionnements) ; rappelle-la pour la mettre à jour après un changement de recettes. '
                 .'top_up (appoint) ou event (fête) : crée une liste vide nommée, à remplir ensuite avec add_list_items.',
             'parameters' => [
                 'type' => 'object',
@@ -53,13 +55,32 @@ final class GenerateShoppingListTool implements ToolHandlerInterface
             return ToolResult::error('"type" doit valoir main, top_up ou event.');
         }
 
+        // Question groupée sur les basiques (une fois par session) avant la liste principale (spec 11 C).
+        if (ShoppingListType::Main === $type && !$context->session->isPantryCheckAsked() && $this->builder->hasAcceptedRecipes($context->session)) {
+            $staples = $this->builder->staplesToCheck($context->session);
+            if ([] !== $staples) {
+                $context->session->markPantryCheckAsked();
+                $this->em->flush();
+
+                return ToolResult::ok([
+                    'status' => 'pantry_check_needed',
+                    'staples' => $staples,
+                    'note' => 'Avant la liste, pose UNE seule question groupée sur ces basiques (« Pour la liste : il te reste du cumin, du paprika et de la sauce soja ? »). '
+                        .'Enregistre la réponse avec set_pantry, puis rappelle generate_shopping_list(main). S\'il ne veut pas répondre, rappelle-la directement : '
+                        .'les basiques inconnus seront mis à acheter.',
+                ]);
+            }
+        }
+
         try {
             $list = $this->service->generate($context->session, $type, \is_string($args['name'] ?? null) ? $args['name'] : null);
             $this->em->flush();
         } catch (ApiException $e) {
-            return ToolResult::error('no_accepted_recipe' === $e->errorCode
-                ? 'Aucune recette acceptée : propose et fais valider des recettes avant de générer la liste principale.'
-                : $e->getMessage());
+            return ToolResult::error(match ($e->errorCode) {
+                'no_accepted_recipe' => 'Aucune recette acceptée : propose et fais valider des recettes avant de générer la liste principale.',
+                'list_finished' => 'La liste principale est terminée (courses faites). Pour ce qui manque, crée une liste top_up et remplis-la avec add_list_items.',
+                default => $e->getMessage(),
+            });
         }
 
         $detail = $this->presenter->detail($list);
@@ -74,7 +95,7 @@ final class GenerateShoppingListTool implements ToolHandlerInterface
                 'list_id' => $list->getId(),
                 'type' => $type->value,
                 'name' => $list->getName(),
-                'items_to_buy' => $detail['item_count'],
+                'items_to_buy' => $detail['to_buy_count'],
                 'items_by_aisle' => $bySection,
                 'already_have' => array_column($detail['already_have'], 'label'),
                 'note' => ShoppingListType::Main === $type

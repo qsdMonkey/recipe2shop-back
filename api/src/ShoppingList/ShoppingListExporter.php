@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\ShoppingList;
 
+use App\Entity\ShoppingItemStatus;
 use App\Entity\ShoppingList;
 use App\Entity\ShoppingListItem;
 use App\Presenter\ShoppingListPresenter;
@@ -34,14 +35,11 @@ final class ShoppingListExporter
 
     public function export(ShoppingList $list): string
     {
-        $sections = $basics = [];
+        // Seulement ce qui reste à prendre (ni dans le caddie, ni pas trouvé, ni déjà chez soi).
+        $sections = [];
         $count = 0;
         foreach ($list->getItems() as $item) {
-            if ($item->isChecked() || $item->isCoveredByInventory()) {
-                continue;
-            }
-            if ($item->isBasic()) {
-                $basics[] = $item->getLabel();
+            if (ShoppingItemStatus::ToBuy !== $item->getStatus() || $item->isCoveredByInventory()) {
                 continue;
             }
             $sections[$item->getCategory()][] = $item;
@@ -61,17 +59,14 @@ final class ShoppingListExporter
                 $lines[] = '- '.$item->getLabel().self::quantity($item).($item->isOptional() ? ' (facultatif)' : '');
             }
         }
-        if ([] !== $basics) {
-            $collator->sort($basics);
-            $lines[] = '';
-            $lines[] = 'À vérifier dans tes placards : '.implode(', ', array_unique($basics));
-        }
-
         return implode("\n", $lines)."\n";
     }
 
     public static function quantity(ShoppingListItem $item): string
     {
+        if (null !== $item->getPurchase()) {
+            return ' : '.$item->getPurchase()['label'];
+        }
         $quantity = $item->getQuantity();
         if (null === $quantity) {
             return '';

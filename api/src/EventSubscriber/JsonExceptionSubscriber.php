@@ -76,6 +76,10 @@ final class JsonExceptionSubscriber implements EventSubscriberInterface
             'message' => $exception->getMessage() ?: (Response::$statusTexts[$status] ?? 'Error'),
         ];
 
+        if ($exception instanceof ApiException && [] !== $exception->violations) {
+            $body['violations'] = $exception->violations;
+        }
+
         $previous = $exception->getPrevious();
         if ($previous instanceof ValidationFailedException) {
             $body['error'] = 'validation_failed';

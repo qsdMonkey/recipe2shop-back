@@ -141,6 +141,7 @@ final class FavoriteTest extends ApiTestCase
         $this->say($s2, '6 dîners');
         $curry = $this->proposeRecipe($s2, 'Curry de lentilles');
         $this->decide($s2, $curry, 'accept');
+        FakeGemini::queueFunctionCall('generate_shopping_list', ['type' => 'main']); // basiques à vérifier
         FakeGemini::queueFunctionCall('generate_shopping_list', ['type' => 'main']);
         FakeGemini::queueText('Voici ta liste.');
         $listId = $this->say($s2, 'La liste stp')['messages'][1]['blocks'][0]['list']['id'];

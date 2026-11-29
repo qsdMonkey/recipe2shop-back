@@ -57,6 +57,20 @@ class Ingredient
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $portionFamily = null;
 
+    /** Conditionnement usuel : 20 (pack_unit cl) en « brique » ; null = vendu au poids ou à la pièce. */
+    #[ORM\Column(nullable: true)]
+    private ?float $packSize = null;
+
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $packUnit = null;
+
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $packName = null;
+
+    /** Viande ou poisson surgelé : à sortir du congélateur la veille (rappels de décongélation). */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $needsThaw = false;
+
     /** @param list<string> $aliases */
     public function __construct(string $name, string $normalizedName, string $category, ?string $defaultUnit, ?int $shelfLifeDays, ?float $avgWeightPerPiece, bool $basic, bool $toReview, array $aliases = [])
     {
@@ -97,6 +111,36 @@ class Ingredient
     public function setPortionFamily(?string $portionFamily): void
     {
         $this->portionFamily = $portionFamily;
+    }
+
+    public function setPack(?float $size, ?string $unit, ?string $name): void
+    {
+        [$this->packSize, $this->packUnit, $this->packName] = null === $size || null === $unit || null === $name ? [null, null, null] : [$size, $unit, $name];
+    }
+
+    public function getPackSize(): ?float
+    {
+        return $this->packSize;
+    }
+
+    public function getPackUnit(): ?string
+    {
+        return $this->packUnit;
+    }
+
+    public function getPackName(): ?string
+    {
+        return $this->packName;
+    }
+
+    public function needsThaw(): bool
+    {
+        return $this->needsThaw;
+    }
+
+    public function setNeedsThaw(bool $needsThaw): void
+    {
+        $this->needsThaw = $needsThaw;
     }
 
     public function getName(): string

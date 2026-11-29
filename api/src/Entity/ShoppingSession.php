@@ -68,6 +68,10 @@ class ShoppingSession
     #[ORM\Column(options: ['default' => 0])]
     private int $listInputsVersion = 0;
 
+    /** Question groupée sur les basiques déjà posée (une seule fois par session, avant la liste principale). */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $pantryCheckAsked = false;
+
     /** Relecture mémoire de fin de session faite (condition pour supprimer la session, règle des 3). */
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $memoryReviewedAt = null;
@@ -168,6 +172,16 @@ class ShoppingSession
     }
 
     /** Une recette acceptée / refusée, ou l'inventaire modifié : la liste main est à recalculer. */
+    public function isPantryCheckAsked(): bool
+    {
+        return $this->pantryCheckAsked;
+    }
+
+    public function markPantryCheckAsked(): void
+    {
+        $this->pantryCheckAsked = true;
+    }
+
     public function bumpListInputsVersion(): void
     {
         ++$this->listInputsVersion;

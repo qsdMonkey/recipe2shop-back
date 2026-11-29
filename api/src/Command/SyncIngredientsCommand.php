@@ -82,6 +82,14 @@ final class SyncIngredientsCommand extends Command
                 ++$created;
             }
             $existing[$normalized]->setPortionFamily($family);
+            $packSize = is_numeric($cols[8] ?? '') && (float) $cols[8] > 0 ? (float) $cols[8] : null;
+            $packUnit = '' === ($cols[9] ?? '') ? null : $cols[9];
+            if (null !== $packUnit && !\in_array($packUnit, RecipeVocabulary::UNITS, true)) {
+                $io->warning('Invalid pack unit: '.$line);
+                $packUnit = null;
+            }
+            $existing[$normalized]->setPack($packSize, $packUnit, '' === ($cols[10] ?? '') ? null : $cols[10]);
+            $existing[$normalized]->setNeedsThaw('1' === ($cols[11] ?? ''));
         }
         fclose($handle);
         $this->em->flush();

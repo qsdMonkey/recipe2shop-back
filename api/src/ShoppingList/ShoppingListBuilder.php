@@ -6,10 +6,12 @@ namespace App\ShoppingList;
 
 use App\Entity\Ingredient;
 use App\Entity\InventoryItem;
+use App\Entity\PantryStatus;
 use App\Entity\Recipe;
 use App\Entity\SessionRecipeStatus;
 use App\Entity\ShoppingSession;
 use App\Ingredient\IngredientMatcher;
+use App\Pantry\PantryService;
 use App\Recipe\WeightRule;
 use App\Repository\SessionRecipeRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,8 +20,9 @@ use Doctrine\ORM\EntityManagerInterface;
  * Agrégation déterministe de la liste principale (fiche 04) — « l'IA génère, le code calcule » :
  * 1. regroupement des ingrédients des recettes acceptées par ingrédient du référentiel ;
  * 2. conversion vers une unité commune (g↔kg, ml↔cl↔l, c. à s.→ml, pièce→g via le poids moyen : règle des poids) ;
- * 3. déduction de l'inventaire déclaré ;
- * 4. arrondi à l'achat. Les produits de base sont repérés (affichés à part par la présentation).
+ * 3. garde-manger : basiques « have » exclus (rien à acheter), restes de paquets non périmés déduits ;
+ * 4. déduction de l'inventaire déclaré ;
+ * 5. arrondi à l'achat et conditionnement (« 1 brique de 20 cl », reste du paquet). L'eau n'est jamais achetée.
  */
 final class ShoppingListBuilder
 {
@@ -27,8 +30,12 @@ final class ShoppingListBuilder
         private readonly SessionRecipeRepository $sessionRecipes,
         private readonly IngredientMatcher $matcher,
         private readonly EntityManagerInterface $em,
+        private readonly PantryService $pantry,
     ) {
     }
+
+    /** Jamais sur une liste de courses. */
+    public const NEVER_BOUGHT = ['eau'];
 
     public function hasAcceptedRecipes(ShoppingSession $session): bool
     {
@@ -64,22 +71,87 @@ final class ShoppingListBuilder
         }
 
         $inventory = $this->inventoryByIngredient($session);
+        $staples = $this->pantry->staplesByIngredient($session->getUser());
+        $leftovers = $this->leftoversByIngredient($session);
 
         $items = [];
         foreach ($groups as $id => $group) {
-            array_push($items, ...$this->aggregate($group['ingredient'], $group['parts'], $inventory[$id] ?? null));
+            $ingredient = $group['ingredient'];
+            if (\in_array($ingredient->getNormalizedName(), self::NEVER_BOUGHT, true)) {
+                continue;
+            }
+            $staple = $staples[$id] ?? null;
+            if (($ingredient->isBasic() || null !== $staple) && PantryStatus::Have === $staple?->getStatus()) {
+                // Basique que l'utilisateur a : rien à acheter (« Déjà chez toi », raison pantry).
+                $items[] = new BuiltItem($ingredient, null, null, self::allOptional($group['parts']), true, null, self::sourcesOf($group['parts']), 'pantry');
+                continue;
+            }
+            array_push($items, ...$this->aggregate($ingredient, $group['parts'], $inventory[$id] ?? null, $leftovers[$id] ?? null));
         }
 
         return $items;
     }
 
     /**
+     * Basiques nécessaires aux recettes acceptées dont le statut au garde-manger est inconnu ou trop vieux
+     * (question groupée avant la liste principale).
+     *
+     * @return list<string> noms du référentiel
+     */
+    public function staplesToCheck(ShoppingSession $session): array
+    {
+        $staples = $this->pantry->staplesByIngredient($session->getUser());
+        $now = new \DateTimeImmutable();
+        $names = [];
+        foreach ($this->sessionRecipes->findForSession($session) as $sr) {
+            if (SessionRecipeStatus::Accepted !== $sr->getStatus()) {
+                continue;
+            }
+            foreach ($sr->getRecipe()->getIngredients() as $ri) {
+                $ingredient = $ri->getIngredient() ?? $this->matcher->find($ri->getName());
+                if (null === $ingredient || !$ingredient->isBasic() || \in_array($ingredient->getNormalizedName(), self::NEVER_BOUGHT, true)) {
+                    continue;
+                }
+                $staple = $staples[(int) $ingredient->getId()] ?? null;
+                if (null === $staple || $staple->isStale($now)) {
+                    $names[$ingredient->getName()] = true;
+                }
+            }
+        }
+
+        return array_keys($names);
+    }
+
+    /** @param list<array{recipe: Recipe, quantity: ?float, unit: ?string, optional: bool}> $parts */
+    private static function allOptional(array $parts): bool
+    {
+        foreach ($parts as $part) {
+            if (!$part['optional']) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @param list<array{recipe: Recipe, quantity: ?float, unit: ?string, optional: bool}> $parts
-     * @param list<array{quantity: ?float, unit: ?string}>|null                             $stock
+     *
+     * @return list<array{recipe: Recipe, quantity: ?float, unit: ?string}>
+     */
+    private static function sourcesOf(array $parts): array
+    {
+        return array_map(static fn (array $p): array => ['recipe' => $p['recipe'], 'quantity' => $p['quantity'], 'unit' => $p['unit']], $parts);
+    }
+
+    /**
+     * @param list<array{recipe: Recipe, quantity: ?float, unit: ?string, optional: bool}> $parts
+     * @param list<array{quantity: ?float, unit: ?string}>|null                             $stock     inventaire de la session
+     * @param list<array{quantity: ?float, unit: ?string}>|null                             $leftovers restes de paquets non périmés
      *
      * @return list<BuiltItem>
      */
-    private function aggregate(Ingredient $ingredient, array $parts, ?array $stock): array
+    private function aggregate(Ingredient $ingredient, array $parts, ?array $stock, ?array $leftovers = null): array
     {
         // Totaux par dimension, dans l'unité de base.
         $totals = $sources = $sourceUnits = $optional = [];
@@ -110,9 +182,20 @@ final class ShoppingListBuilder
             $stockByDimension[$dimension] = ($stockByDimension[$dimension] ?? 0.0) + $value;
         }
 
+        // Restes de paquets (garde-manger) : déduits après l'inventaire, dans la même dimension.
+        $leftoverByDimension = [];
+        foreach ($leftovers ?? [] as $l) {
+            if (null !== $l['quantity'] && null !== $l['unit']) {
+                [$dimension, $value] = $this->toDimension($ingredient, $l['quantity'], $l['unit']);
+                $leftoverByDimension[$dimension] = ($leftoverByDimension[$dimension] ?? 0.0) + $value;
+            }
+        }
+
         $items = [];
         foreach ($totals as $dimension => $total) {
-            $have = $fullyStocked ? $total : min($total, $stockByDimension[$dimension] ?? 0.0);
+            $fromStock = $fullyStocked ? $total : min($total, $stockByDimension[$dimension] ?? 0.0);
+            $fromLeftovers = min($total - $fromStock, $leftoverByDimension[$dimension] ?? 0.0);
+            $have = $fromStock + $fromLeftovers;
             $remaining = $total - $have;
             $deducted = null;
             if ($have > 0 && $remaining > 1e-9) {
@@ -120,20 +203,21 @@ final class ShoppingListBuilder
                 $deducted = ['quantity' => $q, 'unit' => $u];
             }
             if ($remaining <= 1e-9) {
-                $items[] = new BuiltItem($ingredient, null, null, $optional[$dimension], true, null, $sources[$dimension]);
+                $items[] = new BuiltItem($ingredient, null, null, $optional[$dimension], true, null, $sources[$dimension], $fromStock > 0 ? 'inventory' : 'leftover');
                 continue;
             }
             [$quantity, $unit] = Units::forShopping($dimension, $remaining, $sourceUnits[$dimension]);
-            $items[] = new BuiltItem($ingredient, $quantity, $unit, $optional[$dimension], false, $deducted, $sources[$dimension]);
+            $packing = Packing::compute($ingredient, $dimension, $remaining, $sourceUnits[$dimension]);
+            $items[] = new BuiltItem($ingredient, $quantity, $unit, $optional[$dimension], false, $deducted, $sources[$dimension], null, $packing['purchase'], $packing['used'], $packing['leftover']);
         }
 
         // « À volonté » (sel, poivre…) : une ligne sans quantité, seulement si rien n'a de quantité.
         if ([] !== $withoutQuantity) {
             if ([] === $items) {
-                $items[] = new BuiltItem($ingredient, null, null, $optional['none'], $fullyStocked, null, $withoutQuantity);
+                $items[] = new BuiltItem($ingredient, null, null, $optional['none'], $fullyStocked, null, $withoutQuantity, $fullyStocked ? 'inventory' : null, self::singlePack($ingredient));
             } else {
                 $first = $items[0];
-                $items[0] = new BuiltItem($first->ingredient, $first->quantity, $first->unit, $first->optional && $optional['none'], $first->coveredByInventory, $first->inventoryDeducted, [...$first->sources, ...$withoutQuantity]);
+                $items[0] = new BuiltItem($first->ingredient, $first->quantity, $first->unit, $first->optional && $optional['none'], $first->coveredByInventory, $first->inventoryDeducted, [...$first->sources, ...$withoutQuantity], $first->coveredReason, $first->purchase, $first->used, $first->leftover);
             }
         }
 
@@ -183,6 +267,30 @@ final class ShoppingListBuilder
         }
 
         return [$dimension, $value];
+    }
+
+    /** Article « à volonté » à acheter (sel, poivre…) : un paquet s'il est connu. @return array{quantity: int, unit: string, label: string}|null */
+    private static function singlePack(Ingredient $ingredient): ?array
+    {
+        $size = $ingredient->getPackSize();
+        $unit = $ingredient->getPackUnit();
+        $name = $ingredient->getPackName();
+
+        return null === $size || null === $unit || null === $name ? null : ['quantity' => 1, 'unit' => $name, 'label' => Packing::label(1, $name, $size, $unit)];
+    }
+
+    /** @return array<int, list<array{quantity: ?float, unit: ?string}>> */
+    private function leftoversByIngredient(ShoppingSession $session): array
+    {
+        $result = [];
+        foreach ($this->pantry->usableLeftovers($session->getUser()) as $item) {
+            $ingredient = $item->getIngredient() ?? $this->matcher->find($item->getLabel());
+            if (null !== $ingredient?->getId()) {
+                $result[(int) $ingredient->getId()][] = ['quantity' => $item->getQuantity(), 'unit' => $item->getUnit()];
+            }
+        }
+
+        return $result;
     }
 
     private function countUnitOf(Ingredient $ingredient, string $unit): string

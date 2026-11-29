@@ -44,6 +44,13 @@ class ShoppingList
     #[ORM\Column(type: Types::JSON)]
     private array $excludedIngredientIds = [];
 
+    #[ORM\Column(length: 10, enumType: ShoppingListStatus::class, options: ['default' => 'active'])]
+    private ShoppingListStatus $status = ShoppingListStatus::Active;
+
+    /** « J'ai fini mes courses » : la liste passe en lecture seule. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $finishedAt = null;
+
     /** @var Collection<int, ShoppingListItem> */
     #[ORM\OneToMany(targetEntity: ShoppingListItem::class, mappedBy: 'list', cascade: ['persist'], orphanRemoval: true)]
     #[ORM\OrderBy(['id' => 'ASC'])]
@@ -81,6 +88,27 @@ class ShoppingList
     public function rename(string $name): void
     {
         $this->name = $name;
+    }
+
+    public function getStatus(): ShoppingListStatus
+    {
+        return $this->status;
+    }
+
+    public function isFinished(): bool
+    {
+        return ShoppingListStatus::Finished === $this->status;
+    }
+
+    public function getFinishedAt(): ?\DateTimeImmutable
+    {
+        return $this->finishedAt;
+    }
+
+    public function finish(): void
+    {
+        $this->status = ShoppingListStatus::Finished;
+        $this->finishedAt = new \DateTimeImmutable();
     }
 
     public function getCreatedAt(): \DateTimeImmutable

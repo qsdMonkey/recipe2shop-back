@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace App\ShoppingList;
 
+use App\Entity\InventoryItem;
+use App\Entity\PantryItem;
+use App\Entity\PantryKind;
+use App\Entity\PantrySource;
+use App\Entity\PantryStatus;
 use App\Entity\ShoppingItemOrigin;
+use App\Entity\ShoppingItemStatus;
 use App\Entity\ShoppingList;
 use App\Entity\ShoppingListItem;
 use App\Entity\ShoppingListType;
 use App\Entity\ShoppingSession;
 use App\Http\ApiException;
 use App\Ingredient\IngredientMatcher;
+use App\Pantry\PantryService;
+use App\Presenter\ShoppingListPresenter;
 use App\Recipe\RecipeVocabulary;
 use App\Repository\SessionRecipeRepository;
 use App\Repository\ShoppingListRepository;
@@ -29,6 +37,7 @@ final class ShoppingListService
         private readonly IngredientMatcher $matcher,
         private readonly SessionRecipeRepository $sessionRecipes,
         private readonly EntityManagerInterface $em,
+        private readonly PantryService $pantry,
         #[Autowire('%app.user_timezone%')]
         private readonly string $userTimezone,
     ) {
@@ -68,15 +77,18 @@ final class ShoppingListService
         if (ShoppingListType::Main !== $list->getType()) {
             throw new ApiException(409, 'not_main_list', 'Only the main list is computed from recipes.');
         }
+        self::assertWritable($list);
         if (!$this->builder->hasAcceptedRecipes($list->getSession())) {
             throw new ApiException(409, 'no_accepted_recipe', 'No accepted recipe in this session yet.');
         }
 
-        $checked = [];
+        // États conservés (même ingrédient) : dans le caddie, pas trouvé. L'unité peut changer avec les quantités.
+        $statuses = [];
         foreach ($list->getItems()->toArray() as $item) {
             if ($item->isFromRecipes()) {
-                if ($item->isChecked() && null !== $item->getIngredient()) {
-                    $checked[$item->getIngredient()->getId().'|'.($item->getUnit() ?? '')] = true;
+                if (ShoppingItemStatus::ToBuy !== $item->getStatus() && null !== $item->getIngredient()) {
+                    $statuses[$item->getIngredient()->getId().'|'.($item->getUnit() ?? '')] = $item->getStatus();
+                    $statuses[(string) $item->getIngredient()->getId()] ??= $item->getStatus();
                 }
                 $list->removeItem($item);
             }
@@ -88,8 +100,9 @@ final class ShoppingListService
                 continue;
             }
             $item = new ShoppingListItem($list, ShoppingItemOrigin::Recipe, $built->ingredient->getName(), $built->quantity, $built->unit, $built->ingredient->getCategory(), $built->ingredient);
-            $item->setComputed($built->optional, $built->ingredient->isBasic(), $built->coveredByInventory, $built->inventoryDeducted);
-            $item->setChecked(isset($checked[$built->key()]));
+            $item->setComputed($built->optional, $built->ingredient->isBasic(), $built->coveredByInventory, $built->inventoryDeducted, $built->coveredReason);
+            $item->setPacking($built->purchase, $built->used, $built->leftover);
+            $item->setStatus($statuses[$built->key()] ?? $statuses[(string) $built->ingredient->getId()] ?? ShoppingItemStatus::ToBuy);
             foreach ($built->sources as $source) {
                 $item->addSource($source['recipe'], $source['quantity'], $source['unit']);
             }
@@ -105,6 +118,7 @@ final class ShoppingListService
      */
     public function addItem(ShoppingList $list, ShoppingItemOrigin $origin, string $label, ?float $quantity, ?string $unit, ?string $category): array
     {
+        self::assertWritable($list);
         $label = mb_substr(trim($label), 0, 100);
         $unit = null === $quantity ? null : ($unit ?? 'piece');
         $ingredient = $this->matcher->find($label);
@@ -128,12 +142,13 @@ final class ShoppingListService
     }
 
     /**
-     * @param array{checked?: bool, label?: string, quantity?: ?float, unit?: ?string, category?: string} $changes
+     * @param array{checked?: bool, status?: ShoppingItemStatus, label?: string, quantity?: ?float, unit?: ?string, category?: string} $changes
      *
      * @throws ApiException 409 recipe_item_readonly
      */
     public function updateItem(ShoppingListItem $item, array $changes): void
     {
+        self::assertWritable($item->getList());
         $edits = array_intersect_key($changes, array_flip(['label', 'quantity', 'unit', 'category']));
         if ([] !== $edits) {
             if ($item->isFromRecipes()) {
@@ -148,7 +163,9 @@ final class ShoppingListService
                 $edits['category'] ?? $item->getCategory(),
             );
         }
-        if (isset($changes['checked'])) {
+        if (isset($changes['status'])) {
+            $item->setStatus($changes['status']); // l'emporte sur checked
+        } elseif (isset($changes['checked'])) {
             $item->setChecked($changes['checked']);
         }
     }
@@ -157,25 +174,83 @@ final class ShoppingListService
     public function deleteItem(ShoppingListItem $item): void
     {
         $list = $item->getList();
+        self::assertWritable($list);
         if ($item->isFromRecipes() && null !== $item->getIngredient()) {
             $list->exclude((int) $item->getIngredient()->getId());
         }
         $list->removeItem($item);
     }
 
-    /** @return array{item_count: int, checked_count: int} articles à acheter (hors produits de base et « déjà chez toi ») */
+    /**
+     * Articles des rayons (hors « déjà chez toi ») : total et répartition par état.
+     *
+     * @return array{item_count: int, checked_count: int, to_buy_count: int, in_cart_count: int, not_found_count: int}
+     */
     public function counts(ShoppingList $list): array
     {
-        $count = $checked = 0;
+        $byStatus = ['to_buy' => 0, 'in_cart' => 0, 'not_found' => 0];
         foreach ($list->getItems() as $item) {
-            if ($item->isBasic() || $item->isCoveredByInventory()) {
-                continue;
+            if (!$item->isCoveredByInventory()) {
+                ++$byStatus[$item->getStatus()->value];
             }
-            ++$count;
-            $checked += $item->isChecked() ? 1 : 0;
         }
 
-        return ['item_count' => $count, 'checked_count' => $checked];
+        return [
+            'item_count' => array_sum($byStatus),
+            'checked_count' => $byStatus['in_cart'],
+            'to_buy_count' => $byStatus['to_buy'],
+            'in_cart_count' => $byStatus['in_cart'],
+            'not_found_count' => $byStatus['not_found'],
+        ];
+    }
+
+    /**
+     * « J'ai fini mes courses » : les articles dans le caddie sont achetés (inventaire de la session, restes de paquets
+     * et basiques au garde-manger), la liste passe en lecture seule. Ne flush pas.
+     *
+     * @return array{missing: list<ShoppingListItem>, pantry_added: list<PantryItem>}
+     *
+     * @throws ApiException 409 list_finished
+     */
+    public function finish(ShoppingList $list): array
+    {
+        if ($list->isFinished()) {
+            throw new ApiException(409, 'list_finished', 'This shopping list is already finished.');
+        }
+        $session = $list->getSession();
+        $user = $session->getUser();
+        $missing = $added = [];
+        foreach ($list->getItems() as $item) {
+            if ($item->isCoveredByInventory()) {
+                continue;
+            }
+            if (ShoppingItemStatus::InCart !== $item->getStatus()) {
+                $missing[] = $item;
+                continue;
+            }
+            $ingredient = $item->getIngredient();
+            if (null !== $ingredient && $ingredient->isBasic()) {
+                [$staple] = $this->pantry->save($user, PantryKind::Staple, $ingredient->getName(), PantryStatus::Have, PantrySource::Purchase);
+                $added[] = $staple;
+                continue;
+            }
+            $used = $item->getUsed() ?? (null === $item->getQuantity() ? null : ['quantity' => $item->getQuantity(), 'unit' => (string) $item->getUnit()]);
+            $inventory = new InventoryItem($session, mb_strtolower($item->getLabel()), $used['quantity'] ?? null, $used['unit'] ?? null);
+            $inventory->linkIngredient($ingredient);
+            $this->em->persist($inventory);
+            $leftover = $item->getLeftover();
+            if (null !== $leftover) {
+                [$rest] = $this->pantry->save($user, PantryKind::Leftover, $item->getLabel(), PantryStatus::Have, PantrySource::Purchase, (float) $leftover['quantity'], $leftover['unit'], $this->pantry->estimatedExpiry($ingredient));
+                $added[] = $rest;
+            }
+        }
+        $list->finish();
+        $session->bumpListInputsVersion();
+
+        $order = array_flip(ShoppingListPresenter::AISLES);
+        usort($missing, static fn (ShoppingListItem $a, ShoppingListItem $b): int => [$order[$a->getCategory()] ?? 99, $a->getLabel()] <=> [$order[$b->getCategory()] ?? 99, $b->getLabel()]);
+
+        return ['missing' => $missing, 'pantry_added' => $added];
     }
 
     /** Liste main calculée avant une décision sur une recette ou un changement d'inventaire. */
@@ -184,6 +259,14 @@ final class ShoppingListService
         return ShoppingListType::Main === $list->getType()
             && null !== $list->getGeneratedAt()
             && $list->getGeneratedFromVersion() < $list->getSession()->getListInputsVersion();
+    }
+
+    /** @throws ApiException 409 list_finished */
+    public static function assertWritable(ShoppingList $list): void
+    {
+        if ($list->isFinished()) {
+            throw new ApiException(409, 'list_finished', 'This shopping list is finished (read-only).');
+        }
     }
 
     private function defaultName(ShoppingListType $type): string

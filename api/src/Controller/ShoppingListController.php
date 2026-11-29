@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Conversation\TurnRunner;
 use App\Dto\ShoppingItemCreateRequest;
+use App\Entity\Message;
+use App\Entity\MessageRole;
 use App\Entity\ShoppingItemOrigin;
+use App\Entity\ShoppingItemStatus;
 use App\Entity\ShoppingList;
 use App\Entity\ShoppingListItem;
 use App\Entity\User;
 use App\Http\ApiException;
+use App\Pantry\PantryService;
+use App\Presenter\PantryPresenter;
 use App\Presenter\ShoppingListPresenter;
 use App\Recipe\RecipeVocabulary;
 use App\Repository\ShoppingListRepository;
 use App\ShoppingList\ShoppingListExporter;
 use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,6 +41,11 @@ final class ShoppingListController
         private readonly ShoppingListPresenter $presenter,
         private readonly ShoppingListExporter $exporter,
         private readonly EntityManagerInterface $em,
+        private readonly TurnRunner $turnRunner,
+        private readonly PantryService $pantry,
+        private readonly PantryPresenter $pantryPresenter,
+        #[Autowire(service: 'monolog.logger.recipe2shop')]
+        private readonly LoggerInterface $logger,
     ) {
     }
 
@@ -81,6 +94,36 @@ final class ShoppingListController
         return new JsonResponse($this->presenter->detail($list));
     }
 
+    /** « J'ai fini mes courses » (spec 11 D). */
+    #[Route('/shopping-lists/{id}/finish', name: 'shopping_list_finish', requirements: ['id' => Requirement::DIGITS], methods: ['POST'])]
+    public function finish(#[CurrentUser] User $user, int $id): JsonResponse
+    {
+        $list = $this->writableList($user, $id);
+        $session = $list->getSession();
+        $result = $this->turnRunner->runLocked($session, function () use ($list, $session): array {
+            $result = $this->service->finish($list);
+            // Ce qui manque est écrit dans la session : l'IA le voit au tour suivant (« remplace la feta »).
+            if ([] !== $result['missing']) {
+                $labels = array_unique(array_map(static fn (ShoppingListItem $i): string => $i->getLabel(), $result['missing']));
+                $text = \sprintf('🛒 Courses terminées (« %s »). Pas trouvé ou pas pris : %s.', $list->getName(), implode(', ', $labels));
+                $message = new Message($session, null, MessageRole::System, $text, [['type' => 'text', 'text' => $text]]);
+                $this->em->persist($message);
+                $session->touch($message->getCreatedAt());
+            }
+            $this->em->flush();
+            $this->logger->info('shopping_list.finished', ['list_id' => $list->getId(), 'missing' => \count($result['missing']), 'pantry_added' => \count($result['pantry_added'])]);
+
+            return $result;
+        });
+        $today = $this->pantry->today();
+
+        return new JsonResponse([
+            'list' => $this->presenter->detail($list),
+            'missing' => array_map($this->presenter->item(...), $result['missing']),
+            'pantry_added' => array_map(fn ($p): array => $this->pantryPresenter->item($p, $today), $result['pantry_added']),
+        ]);
+    }
+
     #[Route('/shopping-lists/{id}/export', name: 'shopping_list_export', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
     public function export(#[CurrentUser] User $user, int $id, #[MapQueryParameter] string $format = 'text'): Response
     {
@@ -94,7 +137,7 @@ final class ShoppingListController
     /**
      * PATCH partiel : seuls les champs présents sont modifiés (validation à la main, pour distinguer « absent » de null).
      *
-     * @return array{checked?: bool, label?: string, quantity?: ?float, unit?: ?string, category?: string}
+     * @return array{checked?: bool, status?: ShoppingItemStatus, label?: string, quantity?: ?float, unit?: ?string, category?: string}
      */
     private function validatedChanges(Request $request): array
     {
@@ -106,6 +149,10 @@ final class ShoppingListController
 
         $changes = [];
         $errors = [];
+        if (\array_key_exists('status', $data)) {
+            $status = ShoppingItemStatus::tryFrom(\is_string($data['status']) ? $data['status'] : '');
+            null !== $status ? $changes['status'] = $status : $errors[] = 'status must be to_buy, in_cart or not_found.';
+        }
         if (\array_key_exists('checked', $data)) {
             \is_bool($data['checked']) ? $changes['checked'] = $data['checked'] : $errors[] = 'checked must be a boolean.';
         }
@@ -144,6 +191,7 @@ final class ShoppingListController
         if (!$list->getSession()->isActive()) {
             throw new ApiException(409, 'session_archived', 'This session is archived (read-only).');
         }
+        ShoppingListService::assertWritable($list);
 
         return $list;
     }

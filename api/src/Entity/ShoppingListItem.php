@@ -38,8 +38,9 @@ class ShoppingListItem
     #[ORM\Column(length: 30)]
     private string $category;
 
-    #[ORM\Column]
-    private bool $checked = false;
+    /** À prendre / dans le caddie (= « checked ») / pas trouvé. */
+    #[ORM\Column(length: 10, enumType: ShoppingItemStatus::class, options: ['default' => 'to_buy'])]
+    private ShoppingItemStatus $status = ShoppingItemStatus::ToBuy;
 
     #[ORM\Column(length: 10, enumType: ShoppingItemOrigin::class)]
     private ShoppingItemOrigin $origin;
@@ -51,9 +52,25 @@ class ShoppingListItem
     #[ORM\Column]
     private bool $basic = false;
 
-    /** Entièrement couvert par l'inventaire déclaré (rubrique « Déjà chez toi »). */
+    /** Rien à acheter (rubrique « Déjà chez toi ») : inventaire de la session, basique du garde-manger ou reste de paquet. */
     #[ORM\Column]
     private bool $coveredByInventory = false;
+
+    /** inventory | pantry | leftover, quand l'article est couvert. */
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $coveredReason = null;
+
+    /** @var array{quantity: float, unit: string, label: string}|null ce qu'on achète (conditionnement du référentiel) */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $purchase = null;
+
+    /** @var array{quantity: float, unit: string}|null ce que les recettes utilisent */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $used = null;
+
+    /** @var array{quantity: float, unit: string}|null reste du paquet après les recettes */
+    #[ORM\Column(type: Types::JSON, nullable: true)]
+    private ?array $leftover = null;
 
     /** @var array{quantity: float, unit: string}|null */
     #[ORM\Column(type: Types::JSON, nullable: true)]
@@ -113,12 +130,57 @@ class ShoppingListItem
 
     public function isChecked(): bool
     {
-        return $this->checked;
+        return ShoppingItemStatus::InCart === $this->status;
     }
 
     public function setChecked(bool $checked): void
     {
-        $this->checked = $checked;
+        $this->status = $checked ? ShoppingItemStatus::InCart : ShoppingItemStatus::ToBuy;
+    }
+
+    public function getStatus(): ShoppingItemStatus
+    {
+        return $this->status;
+    }
+
+    public function setStatus(ShoppingItemStatus $status): void
+    {
+        $this->status = $status;
+    }
+
+    public function getCoveredReason(): ?string
+    {
+        return $this->coveredReason;
+    }
+
+    /** @return array{quantity: float, unit: string, label: string}|null */
+    public function getPurchase(): ?array
+    {
+        return $this->purchase;
+    }
+
+    /** @return array{quantity: float, unit: string}|null */
+    public function getUsed(): ?array
+    {
+        return $this->used;
+    }
+
+    /** @return array{quantity: float, unit: string}|null */
+    public function getLeftover(): ?array
+    {
+        return $this->leftover;
+    }
+
+    /**
+     * @param array{quantity: float, unit: string, label: string}|null $purchase
+     * @param array{quantity: float, unit: string}|null                $used
+     * @param array{quantity: float, unit: string}|null                $leftover
+     */
+    public function setPacking(?array $purchase, ?array $used, ?array $leftover): void
+    {
+        $this->purchase = $purchase;
+        $this->used = $used;
+        $this->leftover = $leftover;
     }
 
     public function getOrigin(): ShoppingItemOrigin
@@ -153,11 +215,12 @@ class ShoppingListItem
     }
 
     /** @param array{quantity: float, unit: string}|null $inventoryDeducted */
-    public function setComputed(bool $optional, bool $basic, bool $coveredByInventory, ?array $inventoryDeducted): void
+    public function setComputed(bool $optional, bool $basic, bool $coveredByInventory, ?array $inventoryDeducted, ?string $coveredReason = null): void
     {
         $this->optional = $optional;
         $this->basic = $basic;
         $this->coveredByInventory = $coveredByInventory;
+        $this->coveredReason = $coveredByInventory ? ($coveredReason ?? 'inventory') : null;
         $this->inventoryDeducted = $inventoryDeducted;
     }
 
