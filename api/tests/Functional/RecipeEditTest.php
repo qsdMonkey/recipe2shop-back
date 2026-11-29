@@ -137,7 +137,7 @@ final class RecipeEditTest extends ApiTestCase
         $blocks = $this->say('Pas de feta au magasin')['messages'][1]['blocks'];
 
         self::assertSame(['recipe', 'text'], array_column($blocks, 'type'));
-        self::assertStringContainsString('edit_recipe(recipe_id, changes, steps)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']); // system_v11
+        self::assertStringContainsString('edit_recipe(recipe_id, changes, steps)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']); // system_v12
         $variant = $blocks[0]['recipe'];
         self::assertSame(['ai', $recipe->getId()], [$variant['source'], $variant['parent_id']]);
         self::assertSame(['pâtes', 'chèvre', 'tomate'], array_column($variant['ingredients'], 'name'));
@@ -205,6 +205,132 @@ final class RecipeEditTest extends ApiTestCase
 
         $this->request('GET', '/sessions/999999/reminders', null, $this->token);
         self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testMealsCoveredAndCookedByHand(): void
+    {
+        $recipe = $this->givenRecipe();
+
+        // « Fais-en pour 2 repas » : 2 personnes × 2 repas, les quantités doublent (variante).
+        $card = $this->request('PATCH', $this->uri($recipe->getId()), ['meals_covered' => 2], $this->token)['recipe'];
+        self::assertSame([2, 2, 360], [$card['recipe']['servings'], $card['recipe']['meals_covered'], $card['recipe']['ingredients'][0]['quantity']]);
+        self::assertSame($recipe->getId(), $card['recipe']['parent_id']);
+
+        // « En fait 1 personne × 4 repas » : même total de portions, quantités inchangées.
+        $card = $this->request('PATCH', $this->uri($card['recipe']['id']), ['servings' => 1, 'meals_covered' => 4], $this->token)['recipe'];
+        self::assertSame([1, 4, 360], [$card['recipe']['servings'], $card['recipe']['meals_covered'], $card['recipe']['ingredients'][0]['quantity']]);
+
+        // Cuisinée / pas encore : sans variante.
+        $id = $card['recipe']['id'];
+        $body = $this->request('PATCH', $this->uri($id), ['cooked' => true], $this->token);
+        self::assertSame([$id, true, null], [$body['recipe']['recipe']['id'], $body['recipe']['cooked'], $body['list']]);
+        self::assertFalse($this->request('PATCH', $this->uri($id), ['cooked' => false], $this->token)['recipe']['cooked']);
+
+        foreach ([['meals_covered' => 0], ['meals_covered' => 8], ['meals_covered' => '2'], ['cooked' => 'yes']] as $body) {
+            $this->request('PATCH', $this->uri($id), $body, $this->token);
+            self::assertResponseStatusCodeSame(422, json_encode($body));
+        }
+        $rejected = $this->givenRecipe('Refusée', status: SessionRecipeStatus::Rejected);
+        $error = $this->request('PATCH', $this->uri($rejected->getId()), ['cooked' => true], $this->token);
+        self::assertSame([['field' => 'cooked', 'message' => 'Only an accepted recipe can be marked as cooked.']], $error['violations']);
+    }
+
+    public function testRemoveRecipeByHand(): void
+    {
+        $recipe = $this->givenRecipe(cooked: true);
+        $other = $this->givenRecipe('Riz sauté', [['riz', 150, 'g', 'epicerie'], ['oignon', 100, 'g', 'fruits_legumes']]);
+        $this->request('PUT', '/me/favorites/'.$recipe->getId(), null, $this->token);
+        $list = $this->generateMainList();
+
+        $body = $this->request('DELETE', $this->uri($recipe->getId()), null, $this->token);
+        self::assertResponseIsSuccessful();
+        self::assertSame(['list'], array_keys($body));
+        self::assertSame($list['id'], $body['list']['id']);
+        $items = $this->itemsByLabel($this->request('GET', '/shopping-lists/'.$list['id'], null, $this->token));
+        self::assertArrayNotHasKey('feta', $items);
+        self::assertArrayHasKey('riz', $items);
+
+        $detail = $this->request('GET', '/sessions/'.$this->session['id'], null, $this->token);
+        self::assertSame([$other->getId()], array_map(static fn (array $r): int => $r['recipe']['id'], $detail['recipes']));
+        self::assertSame($recipe->getId(), $this->request('GET', '/me/favorites', null, $this->token)['favorites'][0]['recipe']['id']); // favori intact
+
+        $this->request('DELETE', $this->uri($recipe->getId()), null, $this->token);
+        self::assertResponseStatusCodeSame(404);
+        $this->request('DELETE', $this->uri($other->getId()), null, $this->registerUser('bob@example.com'));
+        self::assertResponseStatusCodeSame(404);
+
+        // Recette non acceptée : pas de recalcul.
+        $proposed = $this->givenRecipe('Proposée', status: SessionRecipeStatus::Proposed);
+        self::assertSame(['list' => null], $this->request('DELETE', $this->uri($proposed->getId()), null, $this->token));
+    }
+
+    public function testAssistantCanChangeEverything(): void
+    {
+        $recipe = $this->givenRecipe();
+        $list = $this->generateMainList();
+
+        // « Ajoute ma quiche, je l'ai faite hier » : acceptée directement, source user, liste recalculée.
+        FakeGemini::queueFunctionCall('add_recipe', [
+            'title' => 'Quiche aux poireaux', 'servings' => 2, 'meals_covered' => 2, 'cooked' => true,
+            'ingredients' => [['name' => 'poireau', 'quantity' => 400, 'unit' => 'g'], ['name' => 'œuf', 'quantity' => 3, 'unit' => 'piece'], ['name' => 'pâte brisée', 'quantity' => 230, 'unit' => 'g']],
+            'steps' => ['Faire fondre les poireaux 15 min.', 'Battre les œufs, garnir la pâte.', 'Cuire 35 min à 180 °C.'],
+        ]);
+        FakeGemini::queueText('C\'est ajouté : 2 personnes × 2 repas.');
+        $blocks = $this->say('Ajoute ma quiche aux poireaux, je l\'ai faite hier')['messages'][1]['blocks'];
+        self::assertSame(['recipe', 'text'], array_column($blocks, 'type'));
+        self::assertSame(['accepted', true, 'user', null], [$blocks[0]['status'], $blocks[0]['cooked'], $blocks[0]['recipe']['source'], $blocks[0]['recipe']['parent_id']]);
+        self::assertSame([2, 2, 50], [$blocks[0]['recipe']['servings'], $blocks[0]['recipe']['meals_covered'], $blocks[0]['recipe']['cook_time_min']]);
+        $quiche = $blocks[0]['recipe']['id'];
+        self::assertTrue($this->lastFunctionResponse()['shopping_list_updated']);
+        self::assertArrayHasKey('poireau', $this->itemsByLabel($this->request('GET', '/shopping-lists/'.$list['id'], null, $this->token)));
+
+        // Recette invalide : erreur détaillée, rien d'ajouté.
+        FakeGemini::queueFunctionCall('add_recipe', ['title' => 'Soupe', 'servings' => 2, 'meals_covered' => 1, 'ingredients' => [['name' => 'carotte', 'quantity' => 3, 'unit' => 'piece']], 'steps' => ['Cuire.']]);
+        FakeGemini::queueText('Je corrige.');
+        $this->say('Ajoute ma soupe');
+        self::assertStringContainsString('« Quiche aux poireaux » (recipe_id '.$quiche.', 2 personnes × 2 repas', FakeGemini::$requests[\count(FakeGemini::$requests) - 2]['body']['systemInstruction']['parts'][0]['text']);
+        self::assertSame('error', $this->lastFunctionResponse()['status']);
+        FakeGemini::queueFunctionCall('add_recipe', ['title' => 'Soupe', 'servings' => 4, 'ingredients' => [], 'steps' => []]);
+        FakeGemini::queueText('Pour combien ?');
+        $this->say('Ajoute ma soupe pour 4');
+        self::assertStringContainsString('meals_covered', $this->lastFunctionResponse()['error']);
+
+        // « En fait je ne l'ai pas faite, je la fais jeudi » : date et état.
+        FakeGemini::queueFunctionCall('set_recipe_plan', ['recipe_id' => $quiche, 'planned_date' => '2026-12-03', 'cooked' => false]);
+        FakeGemini::queueText('OK, jeudi.');
+        $blocks = $this->say('En fait je la fais jeudi')['messages'][1]['blocks'];
+        self::assertSame(['2026-12-03', false], [$blocks[0]['planned_date'], $blocks[0]['cooked']]);
+        FakeGemini::queueFunctionCall('set_recipe_plan', ['recipe_id' => $quiche, 'planned_date' => 'jeudi']);
+        FakeGemini::queueText('?');
+        $this->say('jeudi');
+        self::assertSame('error', $this->lastFunctionResponse()['status']);
+
+        // « Fais les pâtes pour 2 repas » : edit_recipe meals_covered, quantités doublées.
+        FakeGemini::queueFunctionCall('edit_recipe', ['recipe_id' => $recipe->getId(), 'meals_covered' => 2]);
+        FakeGemini::queueText('C\'est fait : 2 personnes × 2 repas.');
+        $variant = $this->say('Fais les pâtes pour 2 repas')['messages'][1]['blocks'][0]['recipe'];
+        self::assertSame([2, 2, 360], [$variant['servings'], $variant['meals_covered'], $variant['ingredients'][0]['quantity']]);
+        self::assertSame([2, 2], [$this->lastFunctionResponse()['servings'], $this->lastFunctionResponse()['meals_covered']]);
+
+        // « Retire les pâtes » : retirée, liste recalculée, carte de liste affichée.
+        FakeGemini::queueFunctionCall('remove_recipe', ['recipe_id' => $variant['id']]);
+        FakeGemini::queueText('C\'est retiré.');
+        $blocks = $this->say('Finalement pas de pâtes')['messages'][1]['blocks'];
+        self::assertSame(['shopping_list', 'text'], array_column($blocks, 'type'));
+        $items = $this->itemsByLabel($this->request('GET', '/shopping-lists/'.$list['id'], null, $this->token));
+        self::assertArrayNotHasKey('feta', $items);
+
+        // « J'ai pris les poireaux », « pas trouvé de pâte brisée ».
+        FakeGemini::queueFunctionCall('update_list_items', ['list_id' => $list['id'], 'items' => [['label' => 'poireau', 'status' => 'in_cart'], ['item_id' => $items['pâte brisée']['id'], 'status' => 'not_found'], ['label' => 'œuf', 'status' => 'perdu']]]);
+        FakeGemini::queueText('?');
+        $this->say('J\'ai pris les poireaux, pas de pâte brisée');
+        self::assertStringContainsString('status vaut', $this->lastFunctionResponse()['error']);
+        FakeGemini::queueFunctionCall('update_list_items', ['list_id' => $list['id'], 'items' => [['label' => 'poireau', 'status' => 'in_cart'], ['item_id' => $items['pâte brisée']['id'], 'status' => 'not_found']]]);
+        FakeGemini::queueText('Noté.');
+        $this->say('J\'ai pris les poireaux, pas de pâte brisée');
+        $items = $this->itemsByLabel($this->request('GET', '/shopping-lists/'.$list['id'], null, $this->token));
+        self::assertSame(['in_cart', 'not_found'], [$items['poireau']['status'], $items['pâte brisée']['status']]);
+        self::assertStringContainsString('remove_recipe(recipe_id)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']); // system_v12
     }
 
     /**

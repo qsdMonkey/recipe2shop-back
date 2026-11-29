@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Conversation\TurnRunner;
+use App\Entity\SessionRecipeStatus;
 use App\Entity\ShoppingSession;
 use App\Entity\User;
 use App\Http\ApiException;
@@ -22,7 +23,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
-/** Modification d'une recette de la session (spec 11 E) et rappels de décongélation (spec 11 F). */
+/** Modification et retrait d'une recette de la session (spec 11 E, spec 12) et rappels de décongélation (spec 11 F). */
 final class SessionRecipeController
 {
     public function __construct(
@@ -51,6 +52,13 @@ final class SessionRecipeController
                 $sessionRecipe->setPlannedDate($changes['planned_date']);
                 unset($changes['planned_date']);
             }
+            if (\array_key_exists('cooked', $changes)) {
+                if (SessionRecipeStatus::Accepted !== $sessionRecipe->getStatus()) {
+                    throw ApiException::validation([['field' => 'cooked', 'message' => 'Only an accepted recipe can be marked as cooked.']]);
+                }
+                $sessionRecipe->setCooked($changes['cooked']);
+                unset($changes['cooked']);
+            }
             $list = null;
             if ([] !== $changes) {
                 $data = $this->editor->apply($sessionRecipe->getRecipe(), $changes);
@@ -72,6 +80,20 @@ final class SessionRecipeController
         ]);
     }
 
+    #[Route('/sessions/{id}/recipes/{recipeId}', name: 'sessions_recipe_remove', requirements: ['id' => Requirement::DIGITS, 'recipeId' => Requirement::DIGITS], methods: ['DELETE'])]
+    public function remove(#[CurrentUser] User $user, int $id, int $recipeId): JsonResponse
+    {
+        $session = $this->findSession($user, $id);
+        $list = $this->turnRunner->runLocked($session, function () use ($session, $recipeId) {
+            $sessionRecipe = $this->sessionRecipes->findOneInSession($session, $recipeId)
+                ?? throw new ApiException(404, 'not_found', 'Recipe not found in this session.');
+
+            return $this->editor->remove($sessionRecipe);
+        });
+
+        return new JsonResponse(['list' => null === $list ? null : $this->listPresenter->summary($list)]);
+    }
+
     #[Route('/sessions/{id}/reminders', name: 'sessions_reminders', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
     public function reminders(#[CurrentUser] User $user, int $id): JsonResponse
     {
@@ -81,7 +103,7 @@ final class SessionRecipeController
     /**
      * PATCH partiel validé à la main (distinguer « absent » de null).
      *
-     * @return array{servings?: int, ingredients?: list<array{name: string, quantity: float|null, unit: ?string, category?: ?string, optional?: bool}>, steps?: list<string>, planned_date?: ?\DateTimeImmutable}
+     * @return array{servings?: int, meals_covered?: int, cooked?: bool, ingredients?: list<array{name: string, quantity: float|null, unit: ?string, category?: ?string, optional?: bool}>, steps?: list<string>, planned_date?: ?\DateTimeImmutable}
      */
     private static function validated(Request $request): array
     {
@@ -95,6 +117,16 @@ final class SessionRecipeController
             \is_int($data['servings']) && $data['servings'] >= 1 && $data['servings'] <= 20
                 ? $changes['servings'] = $data['servings']
                 : $errors[] = ['field' => 'servings', 'message' => 'servings must be an integer from 1 to 20.'];
+        }
+        if (\array_key_exists('meals_covered', $data)) {
+            \is_int($data['meals_covered']) && $data['meals_covered'] >= 1 && $data['meals_covered'] <= 7
+                ? $changes['meals_covered'] = $data['meals_covered']
+                : $errors[] = ['field' => 'meals_covered', 'message' => 'meals_covered must be an integer from 1 to 7.'];
+        }
+        if (\array_key_exists('cooked', $data)) {
+            \is_bool($data['cooked'])
+                ? $changes['cooked'] = $data['cooked']
+                : $errors[] = ['field' => 'cooked', 'message' => 'cooked must be a boolean.'];
         }
         if (\array_key_exists('ingredients', $data)) {
             if (!\is_array($data['ingredients']) || !array_is_list($data['ingredients']) || [] === $data['ingredients'] || \count($data['ingredients']) > 40) {
@@ -144,7 +176,7 @@ final class SessionRecipeController
             }
         }
         if ([] === $errors && [] === $changes) {
-            $errors[] = ['field' => '', 'message' => 'Nothing to change: send servings, ingredients, steps or planned_date.'];
+            $errors[] = ['field' => '', 'message' => 'Nothing to change: send servings, meals_covered, ingredients, steps, planned_date or cooked.'];
         }
         if ([] !== $errors) {
             throw ApiException::validation($errors);

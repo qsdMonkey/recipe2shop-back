@@ -68,7 +68,7 @@ final class SessionStateFormatter
         foreach ($this->sessionRecipes->findForSession($session) as $sr) {
             $recipe = $sr->getRecipe();
             $inSession[(int) $recipe->getId()] = $sr->getStatus();
-            $label = \sprintf('« %s » (recipe_id %d, %d repas%s)', $recipe->getTitle(), $recipe->getId(), $recipe->getMealsCovered(), null === $sr->getSuggestedDay() ? '' : ', jour '.$sr->getSuggestedDay());
+            $label = \sprintf('« %s » (recipe_id %d, %d personne%s × %d repas%s)', $recipe->getTitle(), $recipe->getId(), $recipe->getServings(), $recipe->getServings() > 1 ? 's' : '', $recipe->getMealsCovered(), null === $sr->getSuggestedDay() ? '' : ', jour '.$sr->getSuggestedDay());
             match ($sr->getStatus()) {
                 SessionRecipeStatus::Accepted => $accepted[] = $label.($sr->isCooked() ? ' [déjà cuisinée]' : ''),
                 SessionRecipeStatus::Proposed => $pending[] = $label,

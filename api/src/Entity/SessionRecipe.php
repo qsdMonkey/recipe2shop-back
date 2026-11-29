@@ -162,6 +162,12 @@ class SessionRecipe
         $this->cooked = true;
     }
 
+    /** « En fait je ne l'ai pas fait » (spec 12). */
+    public function setCooked(bool $cooked): void
+    {
+        $this->cooked = $cooked;
+    }
+
     public function isCooked(): bool
     {
         return $this->cooked;

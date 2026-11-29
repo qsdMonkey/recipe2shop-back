@@ -170,7 +170,7 @@ final class FavoriteTest extends ApiTestCase
         // L'IA voit la recette dans l'état de la session au tour suivant.
         FakeGemini::queueText('Super.');
         $this->say($s2, 'Et maintenant ?');
-        self::assertStringContainsString('« Chili sin carne » (recipe_id '.$chili.', 3 repas)', $this->systemInstruction()); // recettes acceptées
+        self::assertStringContainsString('« Chili sin carne » (recipe_id '.$chili.', 2 personnes × 3 repas)', $this->systemInstruction()); // recettes acceptées
         self::assertStringContainsString('2 personnes) [déjà acceptée dans cette session]', $this->systemInstruction());       // favoris
 
         // Erreurs.

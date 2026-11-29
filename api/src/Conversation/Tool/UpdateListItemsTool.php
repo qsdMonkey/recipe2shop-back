@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Conversation\Tool;
 
+use App\Entity\ShoppingItemStatus;
 use App\Entity\ShoppingListItem;
 use App\Http\ApiException;
 use App\Ingredient\IngredientMatcher;
@@ -13,8 +14,8 @@ use App\ShoppingList\ShoppingListService;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * update_list_items({list_id, items[{item_id? | label?, quantity?, unit?, remove?}]}) : modifier ou retirer des
- * articles (spec 11 E). Un article calculé depuis les recettes peut seulement être retiré (exclu ensuite).
+ * update_list_items({list_id, items[{item_id? | label?, quantity?, unit?, status?, remove?}]}) : modifier, cocher ou
+ * retirer des articles (spec 11 E, status : spec 12). Un article calculé depuis les recettes peut seulement être retiré (exclu ensuite).
  */
 final class UpdateListItemsTool implements ToolHandlerInterface
 {
@@ -37,7 +38,7 @@ final class UpdateListItemsTool implements ToolHandlerInterface
     public function declaration(): array
     {
         return [
-            'description' => 'Modifie la quantité d\'articles d\'une liste ou les retire (« enlève le PQ », « mets 2 l de lait »). '
+            'description' => 'Modifie des articles d\'une liste : quantité, retrait (« enlève le PQ », « mets 2 l de lait ») ou état (« j\'ai pris le lait » → in_cart, « pas trouvé de coriandre » → not_found, « remets la feta à prendre » → to_buy). '
                 .'Un article calculé depuis les recettes peut seulement être retiré : pour changer sa quantité, modifie la recette (edit_recipe).',
             'parameters' => [
                 'type' => 'object',
@@ -53,6 +54,7 @@ final class UpdateListItemsTool implements ToolHandlerInterface
                                 'quantity' => ['type' => 'number'],
                                 'unit' => ['type' => 'string', 'enum' => RecipeVocabulary::UNITS],
                                 'remove' => ['type' => 'boolean'],
+                                'status' => ['type' => 'string', 'enum' => ['to_buy', 'in_cart', 'not_found'], 'description' => 'to_buy : à prendre ; in_cart : dans le caddie (« j\'ai pris le lait ») ; not_found : pas trouvé.'],
                             ],
                         ],
                     ],
@@ -89,6 +91,17 @@ final class UpdateListItemsTool implements ToolHandlerInterface
                     continue;
                 }
                 $edits = [];
+                $status = \is_string($change['status'] ?? null) ? ShoppingItemStatus::tryFrom($change['status']) : null;
+                if (isset($change['status']) && null === $status) {
+                    return ToolResult::error(\sprintf('items[%d] : status vaut to_buy, in_cart ou not_found.', $n));
+                }
+                if (null !== $status) {
+                    $this->service->updateItem($item, ['status' => $status]);
+                    $done[] = $status->value.' : '.$item->getLabel();
+                    if (!isset($change['quantity']) && !isset($change['unit'])) {
+                        continue;
+                    }
+                }
                 if (is_numeric($change['quantity'] ?? null) && $change['quantity'] > 0) {
                     $edits['quantity'] = (float) $change['quantity'];
                 }
@@ -96,7 +109,7 @@ final class UpdateListItemsTool implements ToolHandlerInterface
                     $edits['unit'] = $change['unit'];
                 }
                 if ([] === $edits) {
-                    return ToolResult::error(\sprintf('items[%d] : donne quantity (et unit) ou remove: true.', $n));
+                    return ToolResult::error(\sprintf('items[%d] : donne quantity (et unit), status ou remove: true.', $n));
                 }
                 $this->service->updateItem($item, $edits);
                 $done[] = 'modifié : '.$item->getLabel();

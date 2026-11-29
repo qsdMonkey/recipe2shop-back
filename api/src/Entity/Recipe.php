@@ -219,6 +219,12 @@ class Recipe
         return $this->promptVersion;
     }
 
+    /** Recette donnée par l'utilisateur (spec 12) : pas de parent. */
+    public function markAsSource(string $source): void
+    {
+        $this->source = $source;
+    }
+
     /** Copie modifiée de $parent (variante). */
     public function markAsVariantOf(Recipe $parent, string $source): void
     {

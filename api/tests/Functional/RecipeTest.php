@@ -158,7 +158,7 @@ final class RecipeTest extends ApiTestCase
         self::assertSame(['reject_recipe', 'trop long à cuire'], [$turn['messages'][0]['blocks'][0]['action'], $turn['messages'][0]['blocks'][0]['comment']]);
         $last = end(FakeGemini::$requests)['body'];
         self::assertStringContainsString('Commentaire : trop long à cuire', end($last['contents'])['parts'][0]['text']);
-        self::assertStringContainsString('« Chili sin carne » (recipe_id '.$recipeId.', 3 repas, jour 1) — « trop long à cuire »', $last['systemInstruction']['parts'][0]['text']);
+        self::assertStringContainsString('« Chili sin carne » (recipe_id '.$recipeId.', 2 personnes × 3 repas, jour 1) — « trop long à cuire »', $last['systemInstruction']['parts'][0]['text']);
         self::assertSame('rejected', $this->request('GET', '/sessions/'.$session['id'], null, $this->token)['recipes'][0]['status']);
     }
 

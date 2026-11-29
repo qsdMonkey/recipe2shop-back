@@ -33,7 +33,7 @@ final class EditRecipeTool implements ToolHandlerInterface
     public function declaration(): array
     {
         return [
-            'description' => 'Modifie une recette de la session (ingrédient introuvable, à remplacer, à retirer, portions…). Crée une variante qui remplace '
+            'description' => 'Modifie une recette de la session (ingrédient introuvable, à remplacer, à retirer, nombre de personnes ou de repas…). Crée une variante qui remplace '
                 .'la recette dans la session ; la carte mise à jour s\'affiche et la liste de courses principale est recalculée. '
                 .'Quand un ingrédient change, réécris les étapes concernées (steps, toutes les étapes).',
             'parameters' => [
@@ -56,7 +56,8 @@ final class EditRecipeTool implements ToolHandlerInterface
                         ],
                     ],
                     'steps' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Toutes les étapes réécrites (facultatif ; sinon le nom de l\'ingrédient remplacé est changé dans les étapes).'],
-                    'servings' => ['type' => 'integer', 'description' => 'Nouveau nombre de portions (toutes les quantités suivent).'],
+                    'servings' => ['type' => 'integer', 'description' => 'Nouveau nombre de personnes à chaque repas (les quantités suivent).'],
+                    'meals_covered' => ['type' => 'integer', 'description' => 'Nouveau nombre de repas couverts par le plat, 1 à 7 (les quantités suivent : personnes × repas portions).'],
                 ],
                 'required' => ['recipe_id'],
             ],
@@ -124,11 +125,16 @@ final class EditRecipeTool implements ToolHandlerInterface
                 return $step;
             }, $steps);
         }
-        if (\is_int($args['servings'] ?? null)) {
-            $changes['servings'] = $args['servings'];
-            if ([] === ($args['changes'] ?? [])) {
-                unset($changes['ingredients']); // portions seules : quantités recalculées par le code
+        if (isset($args['meals_covered']) && (!\is_int($args['meals_covered']) || $args['meals_covered'] < 1 || $args['meals_covered'] > 7)) {
+            return ToolResult::error('meals_covered doit être un entier de 1 à 7.');
+        }
+        foreach (['servings', 'meals_covered'] as $key) {
+            if (\is_int($args[$key] ?? null)) {
+                $changes[$key] = $args[$key];
             }
+        }
+        if ((isset($changes['servings']) || isset($changes['meals_covered'])) && [] === ($args['changes'] ?? [])) {
+            unset($changes['ingredients']); // personnes / repas seuls : quantités recalculées par le code
         }
 
         $data = $this->editor->apply($recipe, $changes);
@@ -143,10 +149,12 @@ final class EditRecipeTool implements ToolHandlerInterface
                 'status' => 'ok',
                 'recipe_id' => $variant->getId(),
                 'previous_recipe_id' => $recipe->getId(),
+                'servings' => $variant->getServings(),
+                'meals_covered' => $variant->getMealsCovered(),
                 'ingredients' => array_map(static fn ($i): string => $i->getName(), $variant->getIngredients()->toArray()),
                 'warnings' => $sessionRecipe->getWarnings(),
                 'shopping_list_updated' => null !== $list,
-                'note' => 'La carte de la recette modifiée est affichée : dis en une phrase ce qui a changé'.(null !== $list ? ' et que la liste de courses est à jour' : '').'. Le recipe_id a changé.',
+                'note' => 'La carte de la recette modifiée est affichée : dis en une phrase ce qui a changé (personnes et repas : toujours les deux nombres, « 2 personnes × 2 repas »)'.(null !== $list ? ' et que la liste de courses est à jour' : '').'. Le recipe_id a changé.',
             ],
             [['type' => 'recipe', 'session_recipe_id' => $sessionRecipe->getId()]],
         );
