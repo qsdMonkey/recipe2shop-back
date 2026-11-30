@@ -25,6 +25,7 @@ final class RecipeDecision
         private readonly EntityManagerInterface $em,
         private readonly FavoriteRecipeRepository $favorites,
         private readonly ShoppingListService $shoppingLists,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -56,6 +57,7 @@ final class RecipeDecision
                     $this->favorites->incrementAcceptances($session->getUser(), $recipeId);
                     $this->em->flush();
                     $this->shoppingLists->refreshMain($session);
+                    $this->prepTasks->syncSession($session); // tâches à prévoir (spec 13)
                 }
             },
         );

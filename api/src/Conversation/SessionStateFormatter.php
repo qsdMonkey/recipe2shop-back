@@ -6,12 +6,16 @@ namespace App\Conversation;
 
 use App\Entity\InventoryItem;
 use App\Entity\PantryKind;
+use App\Entity\PlannedMeal;
+use App\Entity\SessionRecipe;
 use App\Entity\SessionRecipeStatus;
 use App\Entity\ShoppingSession;
 use App\Ingredient\IngredientMatcher;
 use App\Pantry\PantryService;
+use App\Prep\PrepTaskPlanner;
 use App\Repository\FavoriteRecipeRepository;
 use App\Repository\PantryItemRepository;
+use App\Repository\PrepTaskRepository;
 use App\Repository\SessionRecipeRepository;
 use App\Repository\ShoppingListRepository;
 use App\ShoppingList\ShoppingListService;
@@ -33,10 +37,24 @@ final class SessionStateFormatter
         private readonly FavoriteRecipeRepository $favorites,
         private readonly PantryItemRepository $pantryItems,
         private readonly PantryService $pantry,
+        private readonly PrepTaskPlanner $prepTasks,
+        private readonly PrepTaskRepository $prepTaskRepository,
     ) {
     }
 
     /** @return list<string> */
+    /** « — prévue mar. 2/12 midi » : jour et repas d'une recette acceptée (spec 13). */
+    private function plan(SessionRecipe $sessionRecipe): string
+    {
+        $mealAt = $this->prepTasks->mealAt($sessionRecipe);
+        if (null === $mealAt) {
+            return '';
+        }
+        $days = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+
+        return \sprintf(' — prévue %s %s %s', $days[(int) $mealAt->format('w')], $mealAt->format('j/n'), PlannedMeal::Lunch === $sessionRecipe->getPlannedMeal() ? 'midi' : 'soir');
+    }
+
     public function lines(ShoppingSession $session): array
     {
         $lines = [];
@@ -70,7 +88,7 @@ final class SessionStateFormatter
             $inSession[(int) $recipe->getId()] = $sr->getStatus();
             $label = \sprintf('« %s » (recipe_id %d, %d personne%s × %d repas%s)', $recipe->getTitle(), $recipe->getId(), $recipe->getServings(), $recipe->getServings() > 1 ? 's' : '', $recipe->getMealsCovered(), null === $sr->getSuggestedDay() ? '' : ', jour '.$sr->getSuggestedDay());
             match ($sr->getStatus()) {
-                SessionRecipeStatus::Accepted => $accepted[] = $label.($sr->isCooked() ? ' [déjà cuisinée]' : ''),
+                SessionRecipeStatus::Accepted => $accepted[] = $label.$this->plan($sr).($sr->isCooked() ? ' [déjà cuisinée]' : ''),
                 SessionRecipeStatus::Proposed => $pending[] = $label,
                 SessionRecipeStatus::Rejected => $rejected[] = $label.(null === $sr->getComment() ? '' : ' — « '.$sr->getComment().' »'),
             };
@@ -80,6 +98,13 @@ final class SessionStateFormatter
             $lines[] = '- Recette proposée, en attente de la réponse de l\'utilisateur : '.implode(' ; ', $pending).'. S\'il répond par écrit, enregistre sa décision avec record_recipe_decision avant toute nouvelle proposition.';
         }
         $lines[] = '- Recettes refusées (ne pas les reproposer, tenir compte des commentaires) : '.([] === $rejected ? 'aucune.' : implode(' ; ', $rejected).'.');
+
+        // Tâches à prévoir (spec 13) : celles qui restent à faire, puis le nombre de faites.
+        $tasks = $this->prepTaskRepository->findForSession($session);
+        $todo = array_filter($tasks, static fn ($t): bool => !$t->isDone());
+        $lines[] = '- À prévoir (tâches avec alarme ; add_prep_task, update_prep_task, remove_prep_task) : '
+            .([] === $todo ? 'rien.' : implode(' ; ', array_map($this->prepTasks->describe(...), $todo)).'.')
+            .(\count($tasks) > \count($todo) ? \sprintf(' (%d déjà faite%s.)', \count($tasks) - \count($todo), \count($tasks) - \count($todo) > 1 ? 's' : '') : '');
 
         array_push($lines, ...$this->favoriteLines($session, $inSession));
 

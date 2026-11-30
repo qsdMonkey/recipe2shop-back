@@ -16,6 +16,7 @@ final class MarkRecipeCookedTool implements ToolHandlerInterface
     public function __construct(
         private readonly SessionRecipeRepository $sessionRecipes,
         private readonly EntityManagerInterface $em,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -44,6 +45,7 @@ final class MarkRecipeCookedTool implements ToolHandlerInterface
         }
 
         $sessionRecipe->markCooked();
+        $this->prepTasks->markCooked($sessionRecipe);
         $this->em->flush();
 
         return ToolResult::ok(['status' => 'ok', 'recipe_id' => $sessionRecipe->getRecipe()->getId(), 'title' => $sessionRecipe->getRecipe()->getTitle()]);

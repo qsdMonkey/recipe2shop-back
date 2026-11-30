@@ -48,8 +48,21 @@ final class RecipeSchema
                 'equipment' => $stringList,
                 'suggested_day' => ['type' => 'integer'],
                 'storage_tip' => $string,
+                'advance_prep' => [
+                    'type' => 'array',
+                    'description' => 'Préparations à faire à l\'avance, avant le jour du repas ou bien avant de cuisiner (mariner, faire tremper, laisser reposer une pâte…). Vide si rien. Pas la décongélation (déduite par l\'application).',
+                    'items' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'kind' => ['type' => 'string', 'enum' => ['marinate', 'soak', 'rest', 'prep', 'other']],
+                            'label' => ['type' => 'string', 'description' => 'Action courte à l\'infinitif : « Mettre le poulet à mariner ».'],
+                            'lead_minutes' => ['type' => 'integer', 'description' => 'Combien de minutes avant le repas la faire (ex. 240 pour 4 h, 720 pour la veille).'],
+                        ],
+                        'required' => ['kind', 'label', 'lead_minutes'],
+                    ],
+                ],
             ],
-            'required' => ['title', 'description', 'servings', 'meals_covered', 'meal_tags', 'prep_time_min', 'cook_time_min', 'difficulty', 'uses_inventory', 'ingredients', 'steps', 'equipment', 'suggested_day', 'storage_tip'],
+            'required' => ['title', 'description', 'servings', 'meals_covered', 'meal_tags', 'prep_time_min', 'cook_time_min', 'difficulty', 'uses_inventory', 'ingredients', 'steps', 'equipment', 'suggested_day', 'storage_tip', 'advance_prep'],
         ];
     }
 

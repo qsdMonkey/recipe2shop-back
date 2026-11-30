@@ -16,8 +16,10 @@ final class AddRecipeTool implements ToolHandlerInterface
 {
     use ShoppingToolTrait;
 
-    public function __construct(private readonly RecipeEditor $editor)
-    {
+    public function __construct(
+        private readonly RecipeEditor $editor,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
+    ) {
     }
 
     public function name(): string
@@ -56,6 +58,19 @@ final class AddRecipeTool implements ToolHandlerInterface
                     'cook_time_min' => ['type' => 'integer'],
                     'equipment' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'cooked' => ['type' => 'boolean', 'description' => 'true si l\'utilisateur l\'a déjà cuisinée.'],
+                    'advance_prep' => [
+                        'type' => 'array',
+                        'description' => 'Préparations à l\'avance de la recette (mariner, faire tremper…), hors décongélation. Des tâches avec alarme sont créées.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'kind' => ['type' => 'string', 'enum' => ['marinate', 'soak', 'rest', 'prep', 'other']],
+                                'label' => ['type' => 'string'],
+                                'lead_minutes' => ['type' => 'integer'],
+                            ],
+                            'required' => ['kind', 'label', 'lead_minutes'],
+                        ],
+                    ],
                 ],
                 'required' => ['title', 'servings', 'meals_covered', 'ingredients', 'steps'],
             ],
@@ -89,6 +104,7 @@ final class AddRecipeTool implements ToolHandlerInterface
             'prep_time_min' => \is_int($args['prep_time_min'] ?? null) ? $args['prep_time_min'] : null,
             'cook_time_min' => \is_int($args['cook_time_min'] ?? null) ? $args['cook_time_min'] : null,
             'equipment' => \is_array($args['equipment'] ?? null) ? array_values(array_filter($args['equipment'], 'is_string')) : null,
+            'advance_prep' => \is_array($args['advance_prep'] ?? null) ? \App\Entity\Recipe::cleanAdvancePrep($args['advance_prep']) : null,
         ], static fn ($v): bool => null !== $v);
 
         $data = $this->editor->newData($context->session, $title, $servings, $meals, $ingredients, $steps, $extra);
@@ -108,6 +124,7 @@ final class AddRecipeTool implements ToolHandlerInterface
                 'meals_covered' => $recipe->getMealsCovered(),
                 'cooked' => $sessionRecipe->isCooked(),
                 'warnings' => $sessionRecipe->getWarnings(),
+                'prep_tasks' => $this->prepTasks->describeForRecipe($sessionRecipe),
                 'shopping_list_updated' => null !== $list,
                 'note' => 'La carte de la recette est affichée (acceptée) : confirme en une phrase, avec les personnes et les repas (« 2 personnes × 2 repas »)'.(null !== $list ? ', et dis que la liste de courses est à jour' : '').'.',
             ],

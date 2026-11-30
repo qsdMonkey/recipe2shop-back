@@ -21,6 +21,7 @@ final class SetInventoryTool implements ToolHandlerInterface
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly IngredientMatcher $matcher,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -87,6 +88,7 @@ final class SetInventoryTool implements ToolHandlerInterface
         }
         $context->session->bumpListInputsVersion();
         $this->em->flush();
+        $this->prepTasks->syncSession($context->session); // congelé → tâche de décongélation (spec 13)
 
         return ToolResult::ok(['status' => 'ok', 'items' => \count($clean)]);
     }

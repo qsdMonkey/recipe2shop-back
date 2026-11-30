@@ -36,6 +36,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $onboardingCompletedAt = null;
 
+    /** Réglages des tâches à prévoir (spec 13) : heures des repas (HH:MM) et heure de « la veille au soir ». */
+    #[ORM\Column(length: 5, options: ['default' => '12:30'])]
+    private string $lunchTime = '12:30';
+
+    #[ORM\Column(length: 5, options: ['default' => '19:30'])]
+    private string $dinnerTime = '19:30';
+
+    #[ORM\Column(type: Types::SMALLINT, options: ['default' => 19])]
+    private int $eveningHour = 19;
+
     public function __construct(string $email)
     {
         $this->email = self::normalizeEmail($email);
@@ -94,6 +104,31 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function completeOnboarding(): void
     {
         $this->onboardingCompletedAt ??= new \DateTimeImmutable();
+    }
+
+    public function getLunchTime(): string
+    {
+        return $this->lunchTime;
+    }
+
+    public function getDinnerTime(): string
+    {
+        return $this->dinnerTime;
+    }
+
+    public function getEveningHour(): int
+    {
+        return $this->eveningHour;
+    }
+
+    public function getMealTime(PlannedMeal $meal): string
+    {
+        return PlannedMeal::Lunch === $meal ? $this->lunchTime : $this->dinnerTime;
+    }
+
+    public function setPrepSettings(string $lunchTime, string $dinnerTime, int $eveningHour): void
+    {
+        [$this->lunchTime, $this->dinnerTime, $this->eveningHour] = [$lunchTime, $dinnerTime, $eveningHour];
     }
 
     public function eraseCredentials(): void

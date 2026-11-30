@@ -36,6 +36,7 @@ final class FavoriteService
         private readonly EntityManagerInterface $em,
         private readonly RecipeGenerator $generator,
         private readonly ShoppingListService $shoppingLists,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -89,6 +90,7 @@ final class FavoriteService
             $this->favorites->incrementAcceptances($user, $recipeId);
             $this->em->flush();
             $this->shoppingLists->refreshMain($session);
+            $this->prepTasks->syncSession($session);
 
             $text = \sprintf('❤️ « %s » ajoutée depuis tes favoris.', $recipe->getTitle());
             $message = new Message($session, null, MessageRole::System, $text, [['type' => 'text', 'text' => $text]]);

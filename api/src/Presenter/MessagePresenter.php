@@ -37,6 +37,8 @@ final class MessagePresenter
         private readonly ShoppingListRepository $shoppingLists,
         private readonly ShoppingListPresenter $shoppingListPresenter,
         private readonly FavoriteRecipeRepository $favorites,
+        private readonly \App\Repository\PrepTaskRepository $prepTasks,
+        private readonly PrepTaskPresenter $prepTaskPresenter,
     ) {
     }
 
@@ -56,7 +58,7 @@ final class MessagePresenter
         $messages = [...$messages];
 
         // Chargement groupé des références (une requête pour tous les messages).
-        $eventIds = $sessionRecipeIds = $listIds = [];
+        $eventIds = $sessionRecipeIds = $listIds = $taskIds = [];
         foreach ($messages as $message) {
             foreach ($message->getBlocks() as $block) {
                 if ('memory' === ($block['type'] ?? null) && isset($block['event_id'])) {
@@ -68,12 +70,16 @@ final class MessagePresenter
                 if ('shopping_list' === ($block['type'] ?? null) && isset($block['list_id'])) {
                     $listIds[] = (int) $block['list_id'];
                 }
+                if ('prep_tasks' === ($block['type'] ?? null) && isset($block['task_ids'])) {
+                    array_push($taskIds, ...array_map('intval', $block['task_ids']));
+                }
             }
         }
         $refs = [
             'events' => $this->memoryEvents->findByIds(array_values(array_unique($eventIds))),
             'session_recipes' => $this->sessionRecipes->findByIds(array_values(array_unique($sessionRecipeIds))),
             'lists' => $this->shoppingLists->findByIds(array_values(array_unique($listIds))),
+            'tasks' => $this->prepTasks->findByIds(array_values(array_unique($taskIds))),
             'favorites' => [],
         ];
         // Favoris des propriétaires des cartes (en pratique un seul utilisateur).
@@ -104,7 +110,7 @@ final class MessagePresenter
 
     /**
      * @param array<string, mixed>                                                                                            $block
-     * @param array{events: array<int, \App\Entity\MemoryEvent>, session_recipes: array<int, \App\Entity\SessionRecipe>, lists: array<int, \App\Entity\ShoppingList>, favorites: array<int, array<int, true>>} $refs
+     * @param array{events: array<int, \App\Entity\MemoryEvent>, session_recipes: array<int, \App\Entity\SessionRecipe>, lists: array<int, \App\Entity\ShoppingList>, tasks: array<int, \App\Entity\PrepTask>, favorites: array<int, array<int, true>>} $refs
      *
      * @return array<string, mixed>|null null = bloc à ne plus afficher (référence disparue)
      */
@@ -119,6 +125,12 @@ final class MessagePresenter
             $list = $refs['lists'][(int) $block['list_id']] ?? null;
 
             return null === $list ? null : ['type' => 'shopping_list', 'list' => $this->shoppingListPresenter->summary($list)];
+        }
+        if ('prep_tasks' === $block['type'] && isset($block['task_ids'])) {
+            // Tâches encore existantes (une tâche supprimée depuis disparaît de la carte).
+            $tasks = array_values(array_filter(array_map(static fn ($id) => $refs['tasks'][(int) $id] ?? null, $block['task_ids'])));
+
+            return [] === $tasks ? null : ['type' => 'prep_tasks', 'tasks' => $this->prepTaskPresenter->tasks($tasks)];
         }
         if ('recipe' === $block['type'] && isset($block['session_recipe_id'])) {
             $sessionRecipe = $refs['session_recipes'][(int) $block['session_recipe_id']] ?? null;

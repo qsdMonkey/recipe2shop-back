@@ -23,6 +23,7 @@ final class RecordRecipeDecisionTool implements ToolHandlerInterface
         private readonly EntityManagerInterface $em,
         private readonly FavoriteRecipeRepository $favorites,
         private readonly ShoppingListService $shoppingLists,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -68,9 +69,12 @@ final class RecordRecipeDecisionTool implements ToolHandlerInterface
             $this->favorites->incrementAcceptances($context->user, (int) $sessionRecipe->getRecipe()->getId());
             $this->em->flush();
             $this->shoppingLists->refreshMain($context->session); // liste principale existante : recalculée
+            $this->prepTasks->syncSession($context->session);
         }
         $this->em->flush();
+        $prep = SessionRecipeStatus::Accepted === $decision ? $this->prepTasks->describeForRecipe($sessionRecipe) : [];
 
-        return ToolResult::ok(['status' => 'ok', 'recipe_id' => $sessionRecipe->getRecipe()->getId(), 'decision' => $decision->value]);
+        return ToolResult::ok(['status' => 'ok', 'recipe_id' => $sessionRecipe->getRecipe()->getId(), 'decision' => $decision->value]
+            + ([] === $prep ? [] : ['prep_tasks' => $prep, 'note' => 'Tâches à prévoir créées avec alarme : signale-le en une phrase (« ⏰ pense à … la veille, je t\'ai mis une alarme »).']));
     }
 }

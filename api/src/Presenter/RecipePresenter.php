@@ -29,6 +29,7 @@ final class RecipePresenter
             'favorite' => $favorite,
             'suggested_day' => $sessionRecipe->getSuggestedDay(),
             'planned_date' => $sessionRecipe->getPlannedDate(new \DateTimeZone($this->userTimezone))?->format('Y-m-d'),
+            'planned_meal' => $sessionRecipe->getPlannedMeal()->value,
             'cooked' => $sessionRecipe->isCooked(),
             'warnings' => $sessionRecipe->getWarnings(),
             'recipe' => $this->recipe($sessionRecipe->getRecipe()),

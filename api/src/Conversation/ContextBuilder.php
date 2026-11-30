@@ -75,7 +75,7 @@ final class ContextBuilder
         $now = new \DateTimeImmutable('now', $tz);
 
         $lines = ['# Contexte (fourni par l\'application, invisible pour l\'utilisateur)'];
-        $lines[] = '- Date du jour : '.$this->formatDate($now);
+        $lines[] = '- Date du jour : '.$this->formatDate($now).\sprintf(' (%s), il est %s.', $now->format('Y-m-d'), $now->format('H:i'));
 
         if (SessionType::Shopping === $session->getType()) {
             $started = $session->getStartedAt()->setTimezone($tz);

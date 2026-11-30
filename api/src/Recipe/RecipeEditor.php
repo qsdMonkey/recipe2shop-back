@@ -35,6 +35,7 @@ final class RecipeEditor
         private readonly ShoppingListService $shoppingLists,
         private readonly EntityManagerInterface $em,
         private readonly SessionRecipeRepository $sessionRecipes,
+        private readonly \App\Prep\PrepTaskPlanner $prepTasks,
         #[Autowire(service: 'monolog.logger.recipe2shop')]
         private readonly LoggerInterface $appLogger,
         #[Autowire('%app.user_timezone%')]
@@ -167,6 +168,7 @@ final class RecipeEditor
         $session = $sessionRecipe->getSession();
         $wasAccepted = SessionRecipeStatus::Accepted === $sessionRecipe->getStatus();
         $this->appLogger->info('recipe.removed', ['recipe_id' => $sessionRecipe->getRecipe()->getId(), 'session_id' => $session->getId(), 'status' => $sessionRecipe->getStatus()->value, 'cooked' => $sessionRecipe->isCooked()]);
+        $this->prepTasks->removeForRecipe($sessionRecipe);
         $this->em->remove($sessionRecipe);
         $session->bumpListInputsVersion();
         $this->em->flush();
@@ -179,7 +181,7 @@ final class RecipeEditor
      *
      * @param list<array{name: string, quantity: float|int|null, unit: ?string, category?: ?string, optional?: bool}> $ingredients
      * @param list<string>                                                                                          $steps
-     * @param array{description?: ?string, prep_time_min?: int, cook_time_min?: int, equipment?: list<string>}      $extra
+     * @param array{description?: ?string, prep_time_min?: int, cook_time_min?: int, equipment?: list<string>, advance_prep?: list<array{kind: string, label: string, lead_minutes: int}>}      $extra
      *
      * @return array<string, mixed>
      */
@@ -212,6 +214,7 @@ final class RecipeEditor
             'equipment' => $extra['equipment'] ?? [],
             'suggested_day' => max(1, min($day, $session->getPeriodDays())),
             'storage_tip' => null,
+            'advance_prep' => $extra['advance_prep'] ?? [],
         ];
     }
 
@@ -264,6 +267,12 @@ final class RecipeEditor
 
     private function refreshIfAccepted(SessionRecipe $sessionRecipe): ?ShoppingList
     {
-        return SessionRecipeStatus::Accepted === $sessionRecipe->getStatus() ? $this->shoppingLists->refreshMain($sessionRecipe->getSession()) : null;
+        if (SessionRecipeStatus::Accepted !== $sessionRecipe->getStatus()) {
+            return null;
+        }
+        $list = $this->shoppingLists->refreshMain($sessionRecipe->getSession());
+        $this->prepTasks->syncSession($sessionRecipe->getSession()); // tâches auto de la nouvelle version (spec 13)
+
+        return $list;
     }
 }

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Conversation\TurnRunner;
+use App\Entity\PlannedMeal;
 use App\Entity\SessionRecipeStatus;
+use App\Prep\PrepTaskPlanner;
 use App\Entity\ShoppingSession;
 use App\Entity\User;
 use App\Http\ApiException;
@@ -36,6 +38,7 @@ final class SessionRecipeController
         private readonly TurnRunner $turnRunner,
         private readonly ThawReminders $reminders,
         private readonly EntityManagerInterface $em,
+        private readonly PrepTaskPlanner $prepTasks,
     ) {
     }
 
@@ -48,15 +51,25 @@ final class SessionRecipeController
         [$sessionRecipe, $list] = $this->turnRunner->runLocked($session, function () use ($session, $recipeId, $changes): array {
             $sessionRecipe = $this->sessionRecipes->findOneInSession($session, $recipeId)
                 ?? throw new ApiException(404, 'not_found', 'Recipe not found in this session.');
+            $replan = false;
             if (\array_key_exists('planned_date', $changes)) {
                 $sessionRecipe->setPlannedDate($changes['planned_date']);
                 unset($changes['planned_date']);
+                $replan = true;
+            }
+            if (isset($changes['planned_meal'])) {
+                $sessionRecipe->setPlannedMeal($changes['planned_meal']);
+                unset($changes['planned_meal']);
+                $replan = true;
             }
             if (\array_key_exists('cooked', $changes)) {
                 if (SessionRecipeStatus::Accepted !== $sessionRecipe->getStatus()) {
                     throw ApiException::validation([['field' => 'cooked', 'message' => 'Only an accepted recipe can be marked as cooked.']]);
                 }
                 $sessionRecipe->setCooked($changes['cooked']);
+                if ($changes['cooked']) {
+                    $this->prepTasks->markCooked($sessionRecipe);
+                }
                 unset($changes['cooked']);
             }
             $list = null;
@@ -67,6 +80,8 @@ final class SessionRecipeController
                     throw ApiException::validation($violations);
                 }
                 [, $list] = $this->editor->save($sessionRecipe, $data, RecipeEditor::SOURCE_USER);
+            } elseif ($replan) {
+                $this->prepTasks->syncSession($session); // tâches à prévoir recalculées (spec 13)
             }
             $this->em->flush();
 
@@ -103,7 +118,7 @@ final class SessionRecipeController
     /**
      * PATCH partiel validé à la main (distinguer « absent » de null).
      *
-     * @return array{servings?: int, meals_covered?: int, cooked?: bool, ingredients?: list<array{name: string, quantity: float|null, unit: ?string, category?: ?string, optional?: bool}>, steps?: list<string>, planned_date?: ?\DateTimeImmutable}
+     * @return array{servings?: int, meals_covered?: int, cooked?: bool, planned_meal?: PlannedMeal, ingredients?: list<array{name: string, quantity: float|null, unit: ?string, category?: ?string, optional?: bool}>, steps?: list<string>, planned_date?: ?\DateTimeImmutable}
      */
     private static function validated(Request $request): array
     {
@@ -122,6 +137,12 @@ final class SessionRecipeController
             \is_int($data['meals_covered']) && $data['meals_covered'] >= 1 && $data['meals_covered'] <= 7
                 ? $changes['meals_covered'] = $data['meals_covered']
                 : $errors[] = ['field' => 'meals_covered', 'message' => 'meals_covered must be an integer from 1 to 7.'];
+        }
+        if (\array_key_exists('planned_meal', $data)) {
+            $meal = \is_string($data['planned_meal']) ? PlannedMeal::tryFrom($data['planned_meal']) : null;
+            null !== $meal
+                ? $changes['planned_meal'] = $meal
+                : $errors[] = ['field' => 'planned_meal', 'message' => 'planned_meal must be lunch or dinner.'];
         }
         if (\array_key_exists('cooked', $data)) {
             \is_bool($data['cooked'])
@@ -176,7 +197,7 @@ final class SessionRecipeController
             }
         }
         if ([] === $errors && [] === $changes) {
-            $errors[] = ['field' => '', 'message' => 'Nothing to change: send servings, meals_covered, ingredients, steps, planned_date or cooked.'];
+            $errors[] = ['field' => '', 'message' => 'Nothing to change: send servings, meals_covered, ingredients, steps, planned_date, planned_meal or cooked.'];
         }
         if ([] !== $errors) {
             throw ApiException::validation($errors);

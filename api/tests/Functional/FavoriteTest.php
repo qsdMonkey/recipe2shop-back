@@ -79,7 +79,7 @@ final class FavoriteTest extends ApiTestCase
         $turn = $this->proposeTurn($session);
         $recipeId = $turn['messages'][1]['blocks'][0]['recipe']['id'];
         self::assertFalse($turn['messages'][1]['blocks'][0]['favorite']);
-        self::assertSame(['status', 'favorite', 'suggested_day', 'planned_date', 'cooked', 'warnings', 'recipe'], array_slice(array_keys($turn['messages'][1]['blocks'][0]), 1));
+        self::assertSame(['status', 'favorite', 'suggested_day', 'planned_date', 'planned_meal', 'cooked', 'warnings', 'recipe'], array_slice(array_keys($turn['messages'][1]['blocks'][0]), 1));
 
         $this->request('PUT', "/me/favorites/$recipeId", null, $this->token);
         $detail = $this->request('GET', '/sessions/'.$session['id'], null, $this->token);

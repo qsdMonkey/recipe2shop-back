@@ -83,6 +83,10 @@ class Recipe
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?Recipe $parent = null;
 
+    /** @var list<array{kind: string, label: string, lead_minutes: int}> préparations à l'avance listées par la génération (spec 13) */
+    #[ORM\Column(type: Types::JSON)]
+    private array $advancePrep = [];
+
     /** ai : générée ou modifiée par l'IA ; user : modifiée dans l'app. */
     #[ORM\Column(length: 10, options: ['default' => 'ai'])]
     private string $source = 'ai';
@@ -108,6 +112,7 @@ class Recipe
         $this->tips = array_values($data['tips'] ?? []);
         $this->equipment = array_values($data['equipment']);
         $this->storageTip = $data['storage_tip'];
+        $this->advancePrep = self::cleanAdvancePrep($data['advance_prep'] ?? []);
         $this->createdBy = $createdBy;
         $this->promptVersion = $promptVersion;
         $this->createdAt = new \DateTimeImmutable();
@@ -260,7 +265,35 @@ class Recipe
             'tips' => $this->tips,
             'equipment' => $this->equipment,
             'storage_tip' => $this->storageTip,
+            'advance_prep' => $this->advancePrep,
         ];
+    }
+
+    /** @return list<array{kind: string, label: string, lead_minutes: int}> */
+    public function getAdvancePrep(): array
+    {
+        return $this->advancePrep;
+    }
+
+    /**
+     * Préparations valides seulement (au plus 5) : kind connu hors thaw (déduite par le code), libellé, avance de 15 min à 3 jours.
+     *
+     * @return list<array{kind: string, label: string, lead_minutes: int}>
+     */
+    public static function cleanAdvancePrep(mixed $list): array
+    {
+        $clean = [];
+        foreach (\is_array($list) ? $list : [] as $prep) {
+            $kind = \is_array($prep) && \is_string($prep['kind'] ?? null) ? PrepKind::tryFrom($prep['kind']) : null;
+            $label = \is_array($prep) && \is_string($prep['label'] ?? null) ? trim($prep['label']) : '';
+            $lead = \is_array($prep) && \is_int($prep['lead_minutes'] ?? null) ? $prep['lead_minutes'] : 0;
+            if (null === $kind || PrepKind::Thaw === $kind || '' === $label || $lead < 15 || $lead > 4320) {
+                continue;
+            }
+            $clean[] = ['kind' => $kind->value, 'label' => mb_substr($label, 0, 150), 'lead_minutes' => $lead];
+        }
+
+        return \array_slice($clean, 0, 5);
     }
 
     public function getCreatedBy(): ?User

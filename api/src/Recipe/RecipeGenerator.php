@@ -285,6 +285,7 @@ final class RecipeGenerator
             'equipment' => $trimList($data['equipment']),
             'suggested_day' => $data['suggested_day'],
             'storage_tip' => '' === trim((string) $data['storage_tip']) ? null : trim($data['storage_tip']),
+            'advance_prep' => \App\Entity\Recipe::cleanAdvancePrep($data['advance_prep'] ?? []),
         ];
     }
 

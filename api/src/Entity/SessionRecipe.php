@@ -57,6 +57,10 @@ class SessionRecipe
     #[ORM\Column(type: Types::DATE_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $plannedDate = null;
 
+    /** Midi ou soir (spec 13) : avec planned_date, donne l'heure du repas (réglages de l'utilisateur). */
+    #[ORM\Column(length: 10, enumType: PlannedMeal::class, options: ['default' => 'dinner'])]
+    private PlannedMeal $plannedMeal = PlannedMeal::Dinner;
+
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
@@ -126,6 +130,16 @@ class SessionRecipe
     public function setPlannedDate(?\DateTimeImmutable $plannedDate): void
     {
         $this->plannedDate = $plannedDate;
+    }
+
+    public function getPlannedMeal(): PlannedMeal
+    {
+        return $this->plannedMeal;
+    }
+
+    public function setPlannedMeal(PlannedMeal $plannedMeal): void
+    {
+        $this->plannedMeal = $plannedMeal;
     }
 
     /** Date prévue : celle choisie, sinon début de session (fuseau de l'utilisateur) + suggested_day − 1. */

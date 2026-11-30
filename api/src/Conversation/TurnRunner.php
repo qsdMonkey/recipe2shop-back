@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Conversation;
 
+use App\Prep\PrepTaskPlanner;
 use App\Entity\Message;
 use App\Entity\MessageRole;
 use App\Entity\ShoppingSession;
@@ -38,6 +39,7 @@ final class TurnRunner
         private readonly GenerationLogger $generationLogger,
         private readonly AiRateLimiter $rateLimiter,
         private readonly PromptLoader $prompts,
+        private readonly PrepTaskPlanner $prepTasks,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire(service: 'monolog.logger.recipe2shop')]
         private readonly LoggerInterface $logger,
     ) {
@@ -102,6 +104,7 @@ final class TurnRunner
 
             $connection->beginTransaction();
             try {
+                $this->prepTasks->resetTouched();
                 if (null !== $input->inTransaction) {
                     ($input->inTransaction)();
                     $this->em->flush(); // visible par le ContextBuilder (requêtes SQL) avant l'appel à l'IA
@@ -111,7 +114,9 @@ final class TurnRunner
 
                 $outcome = $this->orchestrator->run($session, $turn, $input->content, photo: $input->photo);
 
-                $assistantMessage = new Message($session, $turn, MessageRole::Assistant, $outcome->content, $outcome->blocks, $outcome->toolCalls ?: null);
+                $this->em->flush();
+                $blocks = self::withPrepTasks($outcome->blocks, $this->prepTasks->touchedIds());
+                $assistantMessage = new Message($session, $turn, MessageRole::Assistant, $outcome->content, $blocks, $outcome->toolCalls ?: null);
                 $this->em->persist($assistantMessage);
                 $turn->complete();
                 $session->touch($assistantMessage->getCreatedAt());
@@ -167,6 +172,31 @@ final class TurnRunner
         } finally {
             $this->releaseLock($session);
         }
+    }
+
+    /**
+     * Tâches à prévoir créées ou modifiées pendant le tour (spec 13) : une carte, avant le texte final de l'IA.
+     *
+     * @param list<array<string, mixed>> $blocks
+     * @param list<int>                  $taskIds
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function withPrepTasks(array $blocks, array $taskIds): array
+    {
+        if ([] === $taskIds) {
+            return $blocks;
+        }
+        $block = ['type' => 'prep_tasks', 'task_ids' => $taskIds];
+        $last = \count($blocks) - 1;
+        if ($last >= 0 && 'text' === ($blocks[$last]['type'] ?? null)) {
+            array_splice($blocks, $last, 0, [$block]);
+
+            return $blocks;
+        }
+        $blocks[] = $block;
+
+        return $blocks;
     }
 
     /**
