@@ -190,6 +190,38 @@ final class PrepTaskTest extends ApiTestCase
         self::assertSame([['thaw', $recipeId]], array_map(static fn (array $t): array => [$t['kind'], $t['recipe_id']], $blocks[0]['tasks']));
     }
 
+    public function testDeletedAutoTaskDoesNotComeBack(): void
+    {
+        // Bug prod (session 27, 30/11) : la tâche auto supprimée revenait au GET suivant ou après un tour.
+        $recipeId = $this->proposeAndAccept();
+        [$thaw, $marinate] = $this->tasks();
+        self::assertSame(['thaw', 'marinate'], [$thaw['kind'], $marinate['kind']]);
+
+        $this->request('DELETE', $this->taskUri($thaw['id']), null, $this->token);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame([$marinate['id']], array_column($this->tasks(), 'id'));
+        $this->request('PATCH', $this->recipeUri($recipeId), ['planned_meal' => 'lunch'], $this->token); // recalcul
+        self::assertSame([$marinate['id']], array_column($this->tasks(), 'id'));
+
+        // Par l'IA : pareil, même après un tour qui recalcule.
+        FakeGemini::queueFunctionCall('remove_prep_task', ['task_id' => $marinate['id']]);
+        FakeGemini::queueText('Supprimé.');
+        $this->say('Enlève la marinade');
+        FakeGemini::queueFunctionCall('set_recipe_plan', ['recipe_id' => $recipeId, 'planned_meal' => 'dinner']);
+        FakeGemini::queueText('OK.');
+        self::assertSame(['recipe', 'text'], array_column($this->say('Finalement le soir')['messages'][1]['blocks'], 'type'));
+        self::assertSame([], $this->tasks());
+
+        // Nouvelle raison (autre ingrédient à décongeler après une édition) : nouvelle tâche.
+        $card = $this->request('PATCH', $this->recipeUri($recipeId), ['ingredients' => [
+            ['name' => 'poulet surgelé', 'quantity' => 900, 'unit' => 'g', 'category' => 'surgeles'],
+            ['name' => 'crevettes surgelées', 'quantity' => 300, 'unit' => 'g', 'category' => 'surgeles'],
+            ['name' => 'haricots rouges', 'quantity' => 800, 'unit' => 'g', 'category' => 'epicerie'],
+        ]], $this->token)['recipe'];
+        self::assertNotSame($recipeId, $card['recipe']['id']); // variante : même recette de session
+        self::assertSame([['thaw', 'Sortir du congélateur : crevettes surgelées']], array_map(static fn (array $t): array => [$t['kind'], $t['label']], $this->tasks()));
+    }
+
     public function testFrozenVegetablesAreNeverThawedUnlessTheRecipeAsks(): void
     {
         // Constaté en prod (30/11) : « Sortir du congélateur : oignons », « poivrons », « épinards surgelés ».

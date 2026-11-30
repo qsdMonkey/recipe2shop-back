@@ -150,7 +150,7 @@ final class PrepTaskController
     {
         $session = $this->findSession($user, $id);
         $this->turnRunner->runLocked($session, function () use ($session, $taskId): void {
-            $this->planner->remove($this->findTask($session, $taskId));
+            $this->planner->dismiss($this->findTask($session, $taskId));
             $this->em->flush();
             $this->appLogger->info('prep_task.deleted', ['session_id' => $session->getId(), 'task_id' => $taskId, 'source' => 'user']);
         });

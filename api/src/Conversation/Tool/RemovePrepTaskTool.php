@@ -49,7 +49,7 @@ final class RemovePrepTaskTool implements ToolHandlerInterface
         }
         $label = $task->getLabel();
         $id = $task->getId();
-        $this->planner->remove($task);
+        $this->planner->dismiss($task);
         $this->em->flush();
         $this->appLogger->info('prep_task.deleted', ['session_id' => $context->session->getId(), 'task_id' => $id, 'source' => 'ai']);
 

@@ -147,6 +147,18 @@ final class PrepTaskPlanner
         }
     }
 
+    /**
+     * Suppression voulue par l'utilisateur ou l'IA : une tâche auto est mémorisée pour ne jamais revenir au recalcul
+     * (même recette de session, même raison). Une nouvelle raison (autre ingrédient) donne une autre clé.
+     */
+    public function dismiss(PrepTask $task): void
+    {
+        if (PrepSource::Auto === $task->getSource() && null !== $task->getAutoKey() && null !== $task->getSessionRecipe()) {
+            $task->getSessionRecipe()->dismissPrep($task->getAutoKey());
+        }
+        $this->remove($task);
+    }
+
     public function remove(PrepTask $task): void
     {
         unset($this->touched[spl_object_id($task)]);
@@ -230,6 +242,9 @@ final class PrepTaskPlanner
             }
         }
         foreach ($desired as $key => [$kind, $label, $details, $lead]) {
+            if ($sessionRecipe->isPrepDismissed($key)) {
+                continue; // supprimée volontairement : ne revient pas
+            }
             $task = new PrepTask($sessionRecipe->getSession(), $sessionRecipe, $kind, $label, $details, $this->dueFor($sessionRecipe, $lead), PrepSource::Auto, $lead, $key);
             if ($sessionRecipe->isCooked()) {
                 $task->setDone(true);

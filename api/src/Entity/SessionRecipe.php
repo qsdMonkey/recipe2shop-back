@@ -64,6 +64,10 @@ class SessionRecipe
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $decidedAt = null;
 
+    /** @var list<string> clés des tâches auto supprimées volontairement (« thaw:poulet ») : jamais recréées (spec 13) */
+    #[ORM\Column(type: Types::JSON)]
+    private array $dismissedPrep = [];
+
     /** @param list<string> $warnings */
     public function __construct(ShoppingSession $session, Recipe $recipe, ?int $suggestedDay, int $position, array $warnings)
     {
@@ -130,6 +134,18 @@ class SessionRecipe
     public function setPlannedDate(?\DateTimeImmutable $plannedDate): void
     {
         $this->plannedDate = $plannedDate;
+    }
+
+    public function dismissPrep(string $autoKey): void
+    {
+        if (!\in_array($autoKey, $this->dismissedPrep, true)) {
+            $this->dismissedPrep[] = $autoKey;
+        }
+    }
+
+    public function isPrepDismissed(string $autoKey): bool
+    {
+        return \in_array($autoKey, $this->dismissedPrep, true);
     }
 
     public function getPlannedMeal(): PlannedMeal
