@@ -64,7 +64,7 @@ final class AddRecipeTool implements ToolHandlerInterface
                         'items' => [
                             'type' => 'object',
                             'properties' => [
-                                'kind' => ['type' => 'string', 'enum' => ['marinate', 'soak', 'rest', 'prep', 'other']],
+                                'kind' => ['type' => 'string', 'enum' => ['thaw', 'marinate', 'soak', 'rest', 'prep', 'other']],
                                 'label' => ['type' => 'string'],
                                 'lead_minutes' => ['type' => 'integer'],
                             ],

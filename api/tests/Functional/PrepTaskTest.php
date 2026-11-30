@@ -45,7 +45,7 @@ final class PrepTaskTest extends ApiTestCase
             'edited' => false,
         ], $tasks[0]);
         self::assertSame(['marinate', 'Mettre le poulet à mariner', $this->at('tomorrow 15:30')], [$tasks[1]['kind'], $tasks[1]['label'], $tasks[1]['due_at']]);
-        self::assertCount(2, $tasks); // thaw et lead_minutes invalides ignorés
+        self::assertCount(2, $tasks); // kind et lead_minutes invalides ignorés
         // L'IA les voit dès ce tour.
         self::assertStringContainsString('« Sortir du congélateur : poulet surgelé » pour « Chili au poulet »', $this->systemInstruction());
 
@@ -190,6 +190,36 @@ final class PrepTaskTest extends ApiTestCase
         self::assertSame([['thaw', $recipeId]], array_map(static fn (array $t): array => [$t['kind'], $t['recipe_id']], $blocks[0]['tasks']));
     }
 
+    public function testFrozenVegetablesAreNeverThawedUnlessTheRecipeAsks(): void
+    {
+        // Constaté en prod (30/11) : « Sortir du congélateur : oignons », « poivrons », « épinards surgelés ».
+        FakeGemini::queueFunctionCall('set_inventory', ['items' => [
+            ['label' => 'oignons', 'frozen' => true], ['label' => 'poivrons', 'frozen' => true], ['label' => 'épinards surgelés', 'frozen' => true],
+            ['label' => 'aiguillettes de poulet', 'frozen' => true],
+        ]]);
+        FakeGemini::queueText('Noté.');
+        $this->say('Au congélateur : oignons, poivrons, épinards et aiguillettes de poulet');
+
+        $this->proposeAndAccept(['ingredients' => [
+            ['name' => 'aiguillettes de poulet', 'quantity' => 900, 'unit' => 'g', 'category' => 'boucherie_poissonnerie', 'optional' => false],
+            ['name' => 'oignon', 'quantity' => 300, 'unit' => 'g', 'category' => 'fruits_legumes', 'optional' => false],
+            ['name' => 'poivron', 'quantity' => 450, 'unit' => 'g', 'category' => 'fruits_legumes', 'optional' => false],
+            ['name' => 'épinards surgelés', 'quantity' => 600, 'unit' => 'g', 'category' => 'surgeles', 'optional' => false],
+        ], 'advance_prep' => [['kind' => 'thaw', 'label' => 'Décongeler les épinards au frigo pour les égoutter', 'lead_minutes' => 720]]]);
+
+        $expected = [
+            ['thaw', 'Sortir du congélateur : aiguillettes de poulet'],
+            ['thaw', 'Décongeler les épinards au frigo pour les égoutter'],
+        ];
+        self::assertSame($expected, array_map(static fn (array $t): array => [$t['kind'], $t['label']], $this->tasks()));
+
+        // Tâche fautive créée par acce173 : supprimée au recalcul suivant (ouverture de l'écran).
+        $db = self::getContainer()->get(\Doctrine\DBAL\Connection::class);
+        $db->executeStatement("INSERT INTO prep_task (session_id, session_recipe_id, kind, label, due_at, lead_minutes, auto_key, remind, done, source, edited, created_at, updated_at)
+            SELECT session_id, id, 'thaw', 'Sortir du congélateur : oignon', NOW(), 720, 'thaw:oignon', 1, 0, 'auto', 0, NOW(), NOW() FROM session_recipe WHERE session_id = ?", [$this->session['id']]);
+        self::assertSame($expected, array_map(static fn (array $t): array => [$t['kind'], $t['label']], $this->tasks()));
+    }
+
     /** @var array<string, mixed> dernier tour d'acceptation */
     private array $turn = [];
 
@@ -206,7 +236,7 @@ final class PrepTaskTest extends ApiTestCase
             ],
             'advance_prep' => [
                 ['kind' => 'marinate', 'label' => 'Mettre le poulet à mariner', 'lead_minutes' => 240],
-                ['kind' => 'thaw', 'label' => 'Décongeler', 'lead_minutes' => 720],
+                ['kind' => 'bake', 'label' => 'Inconnu', 'lead_minutes' => 720],
                 ['kind' => 'prep', 'label' => 'Trop court', 'lead_minutes' => 5],
             ],
         ]));

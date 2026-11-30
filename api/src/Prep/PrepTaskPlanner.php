@@ -34,6 +34,10 @@ final class PrepTaskPlanner
     public const THAW_LEAD_MINUTES = 720;
     public const LONG_LEAD_MINUTES = 720;
 
+    /** Seuls viandes, volailles, poissons et fruits de mer se décongèlent : légumes, fruits, herbes, pâtes, pain surgelés se cuisent tels quels. */
+    private const THAW_CATEGORIES = ['boucherie_poissonnerie'];
+    private const THAW_FAMILIES = ['viande', 'viande_os', 'hache'];
+
     /** @var array<int, PrepTask> tâches créées ou modifiées pendant le tour (spl_object_id → tâche) */
     private array $touched = [];
 
@@ -246,8 +250,10 @@ final class PrepTaskPlanner
         $desired = [];
         foreach ($sessionRecipe->getRecipe()->getIngredients() as $ri) {
             $ingredient = $ri->getIngredient() ?? $this->matcher->find($ri->getName());
-            $thaw = (null !== $ingredient && ($ingredient->needsThaw() || isset($frozen['ids'][(int) $ingredient->getId()])))
-                || isset($frozen['labels'][IngredientMatcher::normalize($ri->getName())]);
+            // Référentiel « à décongeler » (viande, poisson surgelés), ou article congelé de l'inventaire s'il s'agit d'une protéine.
+            $isFrozen = (null !== $ingredient && isset($frozen['ids'][(int) $ingredient->getId()])) || isset($frozen['labels'][IngredientMatcher::normalize($ri->getName())]);
+            $thaw = (null !== $ingredient && $ingredient->needsThaw())
+                || ($isFrozen && (\in_array($ri->getCategory(), self::THAW_CATEGORIES, true) || self::isProtein($ingredient)));
             if ($thaw) {
                 $desired['thaw:'.mb_substr(IngredientMatcher::normalize($ri->getName()), 0, 100)] = [
                     PrepKind::Thaw,
@@ -257,6 +263,7 @@ final class PrepTaskPlanner
                 ];
             }
         }
+        // advance_prep peut demander une décongélation explicite (épinards à égoutter pour un gratin).
         foreach ($sessionRecipe->getRecipe()->getAdvancePrep() as $prep) {
             $desired['prep:'.mb_substr(IngredientMatcher::normalize($prep['label']), 0, 100)] = [
                 PrepKind::from($prep['kind']),
@@ -267,6 +274,11 @@ final class PrepTaskPlanner
         }
 
         return $desired;
+    }
+
+    private static function isProtein(?\App\Entity\Ingredient $ingredient): bool
+    {
+        return null !== $ingredient && (\in_array($ingredient->getCategory(), self::THAW_CATEGORIES, true) || \in_array($ingredient->getPortionFamily(), self::THAW_FAMILIES, true));
     }
 
     /** @return array{ids: array<int, true>, labels: array<string, true>} inventaire congelé de la session */

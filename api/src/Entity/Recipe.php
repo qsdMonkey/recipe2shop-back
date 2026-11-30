@@ -276,7 +276,8 @@ class Recipe
     }
 
     /**
-     * Préparations valides seulement (au plus 5) : kind connu hors thaw (déduite par le code), libellé, avance de 15 min à 3 jours.
+     * Préparations valides seulement (au plus 5) : kind connu, libellé, avance de 15 min à 3 jours. thaw est permis pour une
+     * décongélation explicite que le code ne déduit pas (légume surgelé à égoutter avant un gratin).
      *
      * @return list<array{kind: string, label: string, lead_minutes: int}>
      */
@@ -287,7 +288,7 @@ class Recipe
             $kind = \is_array($prep) && \is_string($prep['kind'] ?? null) ? PrepKind::tryFrom($prep['kind']) : null;
             $label = \is_array($prep) && \is_string($prep['label'] ?? null) ? trim($prep['label']) : '';
             $lead = \is_array($prep) && \is_int($prep['lead_minutes'] ?? null) ? $prep['lead_minutes'] : 0;
-            if (null === $kind || PrepKind::Thaw === $kind || '' === $label || $lead < 15 || $lead > 4320) {
+            if (null === $kind || '' === $label || $lead < 15 || $lead > 4320) {
                 continue;
             }
             $clean[] = ['kind' => $kind->value, 'label' => mb_substr($label, 0, 150), 'lead_minutes' => $lead];
