@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Conversation;
 
 use App\Entity\SessionType;
+use App\Entity\ShoppingMode;
 use App\Entity\ShoppingSession;
 use App\Entity\User;
 use App\Http\ApiException;
@@ -33,7 +34,7 @@ final class SessionManager
     /**
      * @return array{0: ShoppingSession, 1: bool} la session et true si elle vient d'être créée
      */
-    public function start(User $user, SessionType $type): array
+    public function start(User $user, SessionType $type, ShoppingMode $shopping = ShoppingMode::List): array
     {
         if (SessionType::Onboarding === $type) {
             if ($user->isOnboardingCompleted()) {
@@ -47,13 +48,16 @@ final class SessionManager
         $this->rateLimiter->consume($user);
 
         $closed = null;
-        $session = $this->em->wrapInTransaction(function () use ($user, $type, &$closed): ShoppingSession {
+        $session = $this->em->wrapInTransaction(function () use ($user, $type, $shopping, &$closed): ShoppingSession {
             if (SessionType::Shopping === $type) {
                 // Une seule session de courses active : la précédente passe en lecture seule.
                 $closed = $this->sessions->findActive($user, SessionType::Shopping);
                 $closed?->archive();
             }
             $session = new ShoppingSession($user, $type, SessionType::Shopping === $type ? $this->period->forUser($user) : ShoppingSession::DEFAULT_PERIOD_DAYS);
+            if (SessionType::Shopping === $type) {
+                $session->setShopping($shopping); // avant l'accueil : l'IA l'adapte (spec 14)
+            }
             $this->em->persist($session);
 
             return $session;

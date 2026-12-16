@@ -16,6 +16,8 @@ use App\Repository\SessionRecipeRepository;
 use App\Dto\CreateSessionRequest;
 use App\Dto\SendMessageRequest;
 use App\Entity\SessionType;
+use App\Entity\ShoppingMode;
+use App\Conversation\Status\TurnStatus;
 use App\Entity\ShoppingSession;
 use App\Entity\User;
 use App\Http\ApiException;
@@ -26,6 +28,7 @@ use App\Repository\ShoppingSessionRepository;
 use App\Entity\Recipe;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -49,6 +52,7 @@ final class SessionController
         private readonly RecipePresenter $recipePresenter,
         private readonly EntityManagerInterface $em,
         private readonly RecipeDecision $recipeDecision,
+        private readonly TurnStatus $turnStatus,
     ) {
     }
 
@@ -66,7 +70,8 @@ final class SessionController
     #[Route('/sessions', name: 'sessions_create', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] ?CreateSessionRequest $payload = null): JsonResponse
     {
-        [$session, $created] = $this->sessionManager->start($user, SessionType::from(($payload ?? new CreateSessionRequest())->type));
+        $payload ??= new CreateSessionRequest();
+        [$session, $created] = $this->sessionManager->start($user, SessionType::from($payload->type), ShoppingMode::from($payload->shopping));
 
         return new JsonResponse($this->sessionPresenter->detail($session), $created ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
@@ -75,6 +80,34 @@ final class SessionController
     public function show(#[CurrentUser] User $user, int $id): JsonResponse
     {
         return new JsonResponse($this->sessionPresenter->detail($this->findSession($user, $id)));
+    }
+
+    /** Mode de courses (spec 14) : {"shopping": "list" | "none"}. */
+    #[Route('/sessions/{id}', name: 'sessions_update', requirements: ['id' => Requirement::DIGITS], methods: ['PATCH'])]
+    public function update(#[CurrentUser] User $user, int $id, Request $request): JsonResponse
+    {
+        $session = $this->findSession($user, $id);
+        try {
+            $data = $request->toArray();
+        } catch (\Throwable) {
+            throw new ApiException(400, 'bad_request', 'Invalid JSON body.');
+        }
+        $mode = \is_string($data['shopping'] ?? null) ? ShoppingMode::tryFrom($data['shopping']) : null;
+        if (null === $mode || SessionType::Shopping !== $session->getType()) {
+            throw ApiException::validation([['field' => 'shopping', 'message' => 'shopping must be list or none, on a shopping session.']]);
+        }
+        $this->turnRunner->runLocked($session, function () use ($session, $mode): void {
+            $session->setShopping($mode);
+            $this->em->flush();
+        });
+
+        return new JsonResponse($this->sessionPresenter->summary($session));
+    }
+
+    #[Route('/sessions/{id}/turn-status', name: 'sessions_turn_status', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
+    public function turnStatus(#[CurrentUser] User $user, int $id): JsonResponse
+    {
+        return new JsonResponse($this->turnStatus->read($this->findSession($user, $id)));
     }
 
     #[Route('/sessions/{id}/messages', name: 'sessions_messages', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]

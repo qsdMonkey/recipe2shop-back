@@ -259,6 +259,9 @@ final class PrepTaskTest extends ApiTestCase
     private function proposeAndAccept(array $overrides = []): int
     {
         FakeGemini::queueFunctionCall('propose_recipe', ['brief' => 'poulet', 'meals_covered' => 3, 'suggested_day' => 2]);
+        // Étapes qui citent et découpent chaque ingrédient (contrôle des étapes, spec 14).
+        $names = array_column($overrides['ingredients'] ?? [['name' => 'poulet surgelé'], ['name' => 'haricots rouges']], 'name');
+        $overrides += ['steps' => [...array_map(static fn (string $n): string => 'Coupe '.$n.' en morceaux de 2 cm.', $names), 'Fais mijoter le tout 30 min.']];
         FakeGemini::queueJson(RecipeFixtures::chili($overrides + [
             'title' => 'Chili au poulet',
             'suggested_day' => 2,

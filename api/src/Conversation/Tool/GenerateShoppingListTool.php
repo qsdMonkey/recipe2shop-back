@@ -55,6 +55,11 @@ final class GenerateShoppingListTool implements ToolHandlerInterface
             return ToolResult::error('"type" doit valoir main, top_up ou event.');
         }
 
+        // Mode « cuisiner avec ce que j'ai » (spec 14) : pas de liste principale sans bascule explicite.
+        if (ShoppingListType::Main === $type && \App\Entity\ShoppingMode::None === $context->session->getShopping()) {
+            return ToolResult::error('Cette session est en mode « cuisiner avec ce que j\'ai » : pas de liste principale. Pour 1 ou 2 achats indispensables que l\'utilisateur accepte, crée une liste top_up puis add_list_items. S\'il demande une vraie liste de courses, appelle d\'abord set_shopping_mode(list).');
+        }
+
         // Question groupée sur les basiques (une fois par session) avant la liste principale (spec 11 C).
         if (ShoppingListType::Main === $type && !$context->session->isPantryCheckAsked() && $this->builder->hasAcceptedRecipes($context->session)) {
             $staples = $this->builder->staplesToCheck($context->session);

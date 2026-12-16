@@ -50,6 +50,7 @@ final class PrepTaskPlanner
         private readonly LoggerInterface $appLogger,
         #[Autowire('%app.user_timezone%')]
         private readonly string $userTimezone,
+        private readonly \App\Conversation\Status\TurnStatus $status,
     ) {
     }
 
@@ -249,6 +250,7 @@ final class PrepTaskPlanner
             if ($sessionRecipe->isCooked()) {
                 $task->setDone(true);
             }
+            $this->status->phase('prep', 'Je pose les rappels…');
             $this->em->persist($task);
             $this->touch($task);
             $this->appLogger->info('prep_task.created', ['session_id' => $sessionRecipe->getSession()->getId(), 'kind' => $kind->value, 'source' => 'auto']);
@@ -291,7 +293,7 @@ final class PrepTaskPlanner
         return $desired;
     }
 
-    private static function isProtein(?\App\Entity\Ingredient $ingredient): bool
+    public static function isProtein(?\App\Entity\Ingredient $ingredient): bool
     {
         return null !== $ingredient && (\in_array($ingredient->getCategory(), self::THAW_CATEGORIES, true) || \in_array($ingredient->getPortionFamily(), self::THAW_FAMILIES, true));
     }

@@ -9,6 +9,7 @@ use App\Entity\PantryKind;
 use App\Entity\PlannedMeal;
 use App\Entity\SessionRecipe;
 use App\Entity\SessionRecipeStatus;
+use App\Entity\ShoppingMode;
 use App\Entity\ShoppingSession;
 use App\Ingredient\IngredientMatcher;
 use App\Pantry\PantryService;
@@ -77,6 +78,9 @@ final class SessionStateFormatter
             $lines[] = \sprintf('- Repas couverts par les recettes acceptées : %d sur %d%s', $covered, $planned, $covered >= $planned ? ' → c\'est complet, ne propose plus de recette sauf si l\'utilisateur en redemande.' : '.');
         }
 
+        $lines[] = ShoppingMode::None === $session->getShopping()
+            ? '- Courses : AUCUNE (mode « cuisiner avec ce que j\'ai », set_shopping_mode) : pars de son inventaire et de son garde-manger ; pas de liste principale ; au plus 1 ou 2 achats vraiment indispensables, sur une liste top_up s\'il accepte.'
+            : '- Courses : liste de courses (grosse course).';
         $inventory = $this->em->getRepository(InventoryItem::class)->findBy(['session' => $session], ['id' => 'ASC']);
         $lines[] = '- Ce que l\'utilisateur a déjà (inventaire, set_inventory) : '.([] === $inventory ? 'rien de déclaré.' : implode(', ', array_map(self::formatInventory(...), $inventory)).'.');
         array_push($lines, ...$this->pantryLines($session));

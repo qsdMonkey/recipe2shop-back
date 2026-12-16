@@ -90,6 +90,9 @@ final class SyncIngredientsCommand extends Command
             }
             $existing[$normalized]->setPack($packSize, $packUnit, '' === ($cols[10] ?? '') ? null : $cols[10]);
             $existing[$normalized]->setNeedsThaw('1' === ($cols[11] ?? ''));
+            // Surgelé à cuire directement (spec 14) : « 8-10 » minutes depuis surgelé, et consigne.
+            $frozen = 1 === preg_match('/^(\d{1,3})-(\d{1,3})$/', $cols[12] ?? '', $m) ? [(int) $m[1], (int) $m[2]] : [null, null];
+            $existing[$normalized]->setFrozen($frozen[0], $frozen[1], '' === trim($cols[13] ?? '') ? null : trim($cols[13]));
         }
         fclose($handle);
         $this->em->flush();

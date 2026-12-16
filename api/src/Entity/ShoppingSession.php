@@ -68,6 +68,10 @@ class ShoppingSession
     #[ORM\Column(options: ['default' => 0])]
     private int $listInputsVersion = 0;
 
+    /** Courses de la session (spec 14) : liste de courses, ou cuisiner avec ce qu'on a. */
+    #[ORM\Column(length: 10, enumType: ShoppingMode::class, options: ['default' => 'list'])]
+    private ShoppingMode $shopping = ShoppingMode::List;
+
     /** Question groupée sur les basiques déjà posée (une seule fois par session, avant la liste principale). */
     #[ORM\Column(options: ['default' => false])]
     private bool $pantryCheckAsked = false;
@@ -164,6 +168,16 @@ class ShoppingSession
     {
         $this->mealsPlanned = $mealsPlanned;
         $this->mealPlan = $details;
+    }
+
+    public function getShopping(): ShoppingMode
+    {
+        return $this->shopping;
+    }
+
+    public function setShopping(ShoppingMode $shopping): void
+    {
+        $this->shopping = $shopping;
     }
 
     public function getListInputsVersion(): int

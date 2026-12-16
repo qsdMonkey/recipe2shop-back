@@ -1,10 +1,11 @@
 # Référentiel d'ingrédients (étape 6). Séparateur « ; ». Les alias sont séparés par « | ».
-# name;category;default_unit;shelf_life_days;avg_weight_per_piece_g;is_basic;aliases;portion_family;pack_size;pack_unit;pack_name;needs_thaw
+# name;category;default_unit;shelf_life_days;avg_weight_per_piece_g;is_basic;aliases;portion_family;pack_size;pack_unit;pack_name;needs_thaw;frozen_minutes;frozen_tip
 # shelf_life_days : durée de conservation indicative (frigo pour le frais, placard pour l'épicerie).
 # portion_family : famille de portion (contrôle des quantités par portion, App\Recipe\PortionRules). Vide = pas de contrôle.
 # is_basic : épice ou basique du placard (garde-manger « staple » : exclu de la liste si l'utilisateur en a).
 # pack_size, pack_unit, pack_name : conditionnement usuel (« 1 brique de 20 cl ») ; vide = vendu au poids ou à la pièce.
 # needs_thaw : 1 = viande ou poisson surgelé à décongeler la veille (rappel de décongélation).
+# frozen_minutes, frozen_tip (surgelés, spec 14) : temps de cuisson depuis surgelé (« 8-10 », en minutes) et consigne. Un surgelé sans needs_thaw se cuit sans décongeler.
 # Fruits et légumes
 ail;fruits_legumes;gousse;30;5;0;gousse d'ail|tete d'ail;;;;;0
 oignon;fruits_legumes;piece;30;150;0;oignon jaune|oignons;legume;;;;0
@@ -188,15 +189,19 @@ compote;epicerie_sucree;piece;365;100;0;compotes|gourde de compote;;;;;0
 raisins secs;epicerie_sucree;g;365;;0;raisins secs|raisin sec;;;;;0
 vanille;epicerie_sucree;piece;730;;0;gousse de vanille|extrait de vanille;;;;;0
 # Surgelés
-petits pois surgelés;surgeles;g;180;;0;petits pois|petit pois|petits pois surgeles|petit pois surgele;legume;1;kg;sachet;0
-épinards surgelés;surgeles;g;180;;0;epinards|epinard|epinards hachés|epinards surgeles|epinard surgele;legume;750;g;sachet;0
-haricots verts surgelés;surgeles;g;180;;0;haricots verts surgeles|haricot vert surgele;legume;1;kg;sachet;0
-légumes surgelés;surgeles;g;180;;0;poelee de legumes|melange de legumes surgeles|legumes pour wok|legumes surgeles;legume;750;g;sachet;0
-frites surgelées;surgeles;g;180;;0;frites|frites surgelees;pomme_de_terre;1;kg;sachet;0
-crevettes surgelées;surgeles;g;180;;0;crevettes congelees|crevette surgelee|crevettes surgelees;viande;400;g;sachet;1
-filet de poisson surgelé;surgeles;g;180;;0;cabillaud surgele|colin surgele|filets de poisson surgeles|poisson surgele|filet de cabillaud surgele;viande;400;g;sachet;1
-poulet surgelé;surgeles;g;180;;0;aiguillettes de poulet surgelees|blanc de poulet surgele|poulet congele;viande;;;;1
-poisson pané;surgeles;piece;180;50;0;poissons panes|poisson pane;viande;;;;0
+petits pois surgelés;surgeles;g;180;;0;petits pois|petit pois|petits pois surgeles|petit pois surgele;legume;1;kg;sachet;0;5-7;Cuire sans décongeler, dans l'eau bouillante ou directement dans la sauce en fin de cuisson.
+épinards surgelés;surgeles;g;180;;0;epinards|epinard|epinards hachés|epinards surgeles|epinard surgele;legume;750;g;sachet;0;8-10;Cuire sans décongeler à feu moyen, puis à découvert pour évaporer l'eau, bien égoutter avant un gratin.
+haricots verts surgelés;surgeles;g;180;;0;haricots verts surgeles|haricot vert surgele;legume;1;kg;sachet;0;10-12;Cuire sans décongeler, dans l'eau bouillante salée, ou à la poêle à feu vif sans couvercle.
+légumes surgelés;surgeles;g;180;;0;poelee de legumes|melange de legumes surgeles|legumes pour wok|legumes surgeles;legume;750;g;sachet;0;10-12;Cuire sans décongeler, à feu vif sans couvercle pour évaporer l'eau, saler en fin de cuisson.
+frites surgelées;surgeles;g;180;;0;frites|frites surgelees;pomme_de_terre;1;kg;sachet;0;20-25;Cuire sans décongeler, au four ou à l'airfryer, en une seule couche.
+crevettes surgelées;surgeles;g;180;;0;crevettes congelees|crevette surgelee|crevettes surgelees;viande;400;g;sachet;1;;Décongeler au frigo la veille, puis bien éponger avant de cuire.
+filet de poisson surgelé;surgeles;g;180;;0;cabillaud surgele|colin surgele|filets de poisson surgeles|poisson surgele|filet de cabillaud surgele;viande;400;g;sachet;1;;Décongeler au frigo la veille, puis bien éponger avant de cuire.
+poulet surgelé;surgeles;g;180;;0;aiguillettes de poulet surgelees|blanc de poulet surgele|poulet congele;viande;;;;1;;Décongeler au frigo la veille, puis bien éponger avant de cuire.
+poisson pané;surgeles;piece;180;50;0;poissons panes|poisson pane;viande;;;;0;15-20;Cuire sans décongeler, au four ou à la poêle avec un peu d'huile.
+oignon surgelé;surgeles;g;180;;0;oignons surgeles|oignon emince surgele|oignons emincés surgelés;legume;;;;0;6-8;Cuire sans décongeler, à feu moyen-vif sans couvercle jusqu'à ce que l'eau s'évapore, puis laisser blondir.
+poivron surgelé;surgeles;g;180;;0;poivrons surgeles|poivrons en lanieres surgeles|poelee de poivrons;legume;;;;0;8-10;Cuire sans décongeler, à feu vif sans couvercle pour évaporer l'eau, saler en fin de cuisson.
+brocoli surgelé;surgeles;g;180;;0;brocolis surgeles|fleurettes de brocoli surgelees;legume;;;;0;8-10;Cuire sans décongeler, à la vapeur ou dans l'eau bouillante, à la poêle, feu vif sans couvercle.
+champignon surgelé;surgeles;g;180;;0;champignons surgeles|champignons emincés surgelés;legume;;;;0;8-10;Cuire sans décongeler, à feu vif sans couvercle : l'eau doit s'évaporer avant qu'ils dorent, saler à la fin.
 glace;surgeles;ml;180;;0;creme glacee;;;;;0
 # Boissons
 eau gazeuse;boissons;l;365;;0;;;;;;0

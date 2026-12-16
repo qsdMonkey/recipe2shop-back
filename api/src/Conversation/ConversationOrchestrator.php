@@ -39,6 +39,8 @@ final class ConversationOrchestrator
         private readonly GenerationLogger $logger,
         private readonly PromptLoader $prompts,
         private readonly ThinkingLevels $thinkingLevels,
+        private readonly Status\TurnStatus $status,
+        private readonly \App\Repository\SessionRecipeRepository $sessionRecipes,
     ) {
     }
 
@@ -67,6 +69,10 @@ final class ConversationOrchestrator
                 throw new GeminiException('Turn time budget exceeded.');
             }
 
+            // Statut réel (spec 14) : 1er appel = réflexion ; ensuite, en général, la rédaction de la réponse.
+            1 === $round
+                ? $this->status->phase('thinking', 'Je réfléchis à ta demande…')
+                : $this->status->phase('writing', 'Je rédige ma réponse…');
             $response = $this->call($session, $purpose, $context->promptVersion, new GeminiRequest(
                 systemInstruction: $context->systemInstruction,
                 contents: $contents,
@@ -90,6 +96,7 @@ final class ConversationOrchestrator
             $contents[] = ['role' => 'model', 'parts' => $response->parts];
             $responseParts = [];
             foreach ($calls as $call) {
+                $this->status->phase(...Status\ToolLabels::for($call['name'], $this->recipeTitle($session, $call['args'])));
                 $result = $this->tools->execute($call['name'], $call['args'], $toolContext);
                 array_push($blocks, ...$result->blocks);
                 $toolCalls[] = ['name' => $call['name'], 'args' => $call['args'], 'response' => $result->response];
@@ -112,6 +119,16 @@ final class ConversationOrchestrator
         $content = implode("\n\n", array_column(array_filter($blocks, static fn (array $b): bool => 'text' === $b['type']), 'text'));
 
         return new TurnOutcome($blocks, $content, $toolCalls);
+    }
+
+    /** Titre de la recette visée par un outil (recipe_id ou title), pour un statut parlant. */
+    private function recipeTitle(ShoppingSession $session, array $args): ?string
+    {
+        if (\is_string($args['title'] ?? null) && '' !== trim($args['title'])) {
+            return trim($args['title']);
+        }
+
+        return \is_int($args['recipe_id'] ?? null) ? $this->sessionRecipes->findOneInSession($session, $args['recipe_id'])?->getRecipe()->getTitle() : null;
     }
 
     private function call(ShoppingSession $session, string $purpose, string $promptVersion, GeminiRequest $request): GeminiResponse

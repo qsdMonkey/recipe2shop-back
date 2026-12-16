@@ -39,6 +39,8 @@ final class SessionPresenter
             'progress' => SessionType::Shopping === $session->getType()
                 ? ['meals_planned' => $session->getMealsPlanned(), 'meals_covered' => $this->sessionRecipes->mealsCovered($session)]
                 : null,
+            // Courses (spec 14) : list | none ; null pour l'onboarding.
+            'shopping' => SessionType::Shopping === $session->getType() ? $session->getShopping()->value : null,
         ];
     }
 

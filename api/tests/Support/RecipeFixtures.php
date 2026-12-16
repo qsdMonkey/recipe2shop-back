@@ -29,7 +29,8 @@ final class RecipeFixtures
                 ['name' => 'crème fraîche', 'quantity' => 20, 'unit' => 'cl', 'category' => 'cremerie', 'optional' => true],
                 ['name' => 'sel', 'quantity' => null, 'unit' => null, 'category' => 'epicerie', 'optional' => false],
             ],
-            'steps' => ['Émincer les oignons.', 'Mijoter 30 min.'],
+            // Chaque ingrédient non facultatif est cité, l'oignon est découpé (contrôle des étapes, spec 14).
+            'steps' => ['Émincer les oignons.', 'Ajouter les haricots rouges, saler et mijoter 30 min.'],
             'tips' => ['Encore meilleur réchauffé le lendemain.', 'Se congèle très bien en portions.'],
             'equipment' => [], // ustensile notable inconnu = 2e essai (spec 11 A) : à donner explicitement
             'suggested_day' => 1,

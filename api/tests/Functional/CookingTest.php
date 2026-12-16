@@ -37,7 +37,8 @@ final class CookingTest extends ApiTestCase
         // Le prompt recipe_v4 exige des poids et un vrai pas-à-pas.
         $system = FakeGemini::$requests[2]['body']['systemInstruction']['parts'][0]['text'];
         self::assertStringContainsString('TOUJOURS des poids ou des volumes', $system);
-        self::assertStringContainsString('6 à 12 étapes détaillées', $system);
+        self::assertStringContainsString('6 à 14 étapes détaillées', $system); // recipe_v12
+        self::assertStringContainsString('PRÉPARATION EXPLICITE', $system);
         self::assertArrayHasKey('tips', FakeGemini::$requests[2]['body']['generationConfig']['responseSchema']['properties']);
     }
 
@@ -51,6 +52,7 @@ final class CookingTest extends ApiTestCase
             ['name' => 'tortilla de blé', 'quantity' => 4, 'unit' => 'piece', 'category' => 'boulangerie', 'optional' => false],
             ['name' => 'ail', 'quantity' => 2, 'unit' => 'gousse', 'category' => 'fruits_legumes', 'optional' => false],
         ];
+        $recipe['steps'] = ['Hache l\'ail.', 'Bats les œufs avec la feuille de laurier émiettée et l\'ail, cuis 10 min.', 'Sers dans les tortillas.'];
         FakeGemini::queueFunctionCall('propose_recipe', ['brief' => 'omelette', 'meals_covered' => 3]);
         FakeGemini::queueJson($recipe);
         FakeGemini::queueText('Voici !');

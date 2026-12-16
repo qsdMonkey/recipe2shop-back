@@ -38,7 +38,7 @@ final class AccentsTest extends ApiTestCase
             ['name' => 'epices a fajitas', 'quantity' => 1, 'unit' => 'sachet', 'category' => 'epicerie', 'optional' => false],
             ['name' => 'creme fraiche', 'quantity' => 20, 'unit' => 'cl', 'category' => 'cremerie', 'optional' => false],
             ['name' => 'poivron rouge', 'quantity' => 360, 'unit' => 'g', 'category' => 'fruits_legumes', 'optional' => false],
-        ]]));
+        ], 'steps' => ['Coupe le poivron en lanières.', 'Fais-le revenir 10 min avec les épices à fajitas.', 'Garnis les tortillas de poivron et de crème fraîche.']]));
         FakeGemini::queueText('Des fajitas ?');
         $turn = $this->request('POST', \sprintf('/sessions/%d/messages', $session['id']), ['text' => 'Une idée'], $token);
 

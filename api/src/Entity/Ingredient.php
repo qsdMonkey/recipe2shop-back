@@ -71,6 +71,17 @@ class Ingredient
     #[ORM\Column(options: ['default' => false])]
     private bool $needsThaw = false;
 
+    /** Surgelé à cuire sans décongeler (spec 14) : temps de cuisson depuis surgelé, en minutes (min–max). */
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $frozenMinMinutes = null;
+
+    #[ORM\Column(type: Types::SMALLINT, nullable: true)]
+    private ?int $frozenMaxMinutes = null;
+
+    /** Consigne de cuisson du surgelé (« feu vif sans couvercle pour évaporer l'eau »). */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $frozenTip = null;
+
     /** @param list<string> $aliases */
     public function __construct(string $name, string $normalizedName, string $category, ?string $defaultUnit, ?int $shelfLifeDays, ?float $avgWeightPerPiece, bool $basic, bool $toReview, array $aliases = [])
     {
@@ -141,6 +152,26 @@ class Ingredient
     public function setNeedsThaw(bool $needsThaw): void
     {
         $this->needsThaw = $needsThaw;
+    }
+
+    public function getFrozenMinMinutes(): ?int
+    {
+        return $this->frozenMinMinutes;
+    }
+
+    public function getFrozenMaxMinutes(): ?int
+    {
+        return $this->frozenMaxMinutes;
+    }
+
+    public function getFrozenTip(): ?string
+    {
+        return $this->frozenTip;
+    }
+
+    public function setFrozen(?int $minMinutes, ?int $maxMinutes, ?string $tip): void
+    {
+        [$this->frozenMinMinutes, $this->frozenMaxMinutes, $this->frozenTip] = [$minMinutes, $maxMinutes, $tip];
     }
 
     public function getName(): string

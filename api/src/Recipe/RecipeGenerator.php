@@ -64,6 +64,9 @@ final class RecipeGenerator
         private readonly LoggerInterface $appLogger,
         private readonly MessageRepository $messages,
         private readonly EntityManagerInterface $em,
+        private readonly StepCoverage $stepCoverage,
+        private readonly FrozenGuidance $frozen,
+        private readonly \App\Conversation\Status\TurnStatus $status,
     ) {
     }
 
@@ -122,6 +125,7 @@ final class RecipeGenerator
                         $data['ingredients'][$i]['name'] = $this->accents->restore($ingredient['name']);
                     }
                     $best = [$data, $attempt];
+                    $this->status->phase('checking', \sprintf('Je vérifie les quantités et les étapes de « %s »…', mb_substr($data['title'], 0, 60)));
 
                     // Portions et temps : l'IA corrige d'abord elle-même (essai suivant, avec les chiffres).
                     $errors = [];
@@ -133,6 +137,9 @@ final class RecipeGenerator
                     }
                     array_push($errors, ...$this->portions->errors($data));
                     array_push($errors, ...$this->equipmentErrors($session, $data['equipment']));
+                    // Précision des étapes et surgelés (spec 14, lot 1).
+                    array_push($errors, ...$this->stepCoverage->errors($data));
+                    array_push($errors, ...$this->frozen->errors($session, $data));
                     if (null !== $timeError = StepTimes::error($data)) {
                         $errors[] = $timeError;
                     }
@@ -143,6 +150,8 @@ final class RecipeGenerator
             }
 
             // 2e essai : on renvoie la réponse précédente et les erreurs à corriger.
+            $this->status->phase('recipe', null === $best ? 'Je reprends la recette…' : \sprintf('Je corrige « %s »…', mb_substr($best[0]['title'], 0, 60)));
+            $this->appLogger->info('recipe.retry', ['errors' => \count($errors), 'steps_errors' => \count(array_filter($errors, static fn (string $e): bool => str_starts_with($e, 'steps :')))]);
             $contents[] = ['role' => 'model', 'parts' => [['text' => $response->text()]]];
             $contents[] = ['role' => 'user', 'parts' => [['text' => "Cette recette est invalide. Corrige ces erreurs et renvoie la recette complète :\n- ".implode("\n- ", $errors)]]];
         }
@@ -184,6 +193,7 @@ final class RecipeGenerator
                 $this->appLogger->info('recipe.portions_unresolved', ['family' => $measure->family, 'per_portion' => round($measure->perPortion, 1)]);
             }
         }
+        $data = $this->frozen->apply($session, $data); // consigne des surgelés dans l'étape qui les utilise
         if (null !== StepTimes::error($data)) {
             $before = $data['prep_time_min'] + $data['cook_time_min'];
             $data = StepTimes::correct($data);
@@ -223,6 +233,8 @@ final class RecipeGenerator
         $lines[] = '';
         $lines[] = '## État de la session';
         array_push($lines, ...$this->stateFormatter->lines($session));
+        $lines[] = '';
+        array_push($lines, ...$this->frozen->contextLines($session));
 
         return implode("\n", $lines);
     }

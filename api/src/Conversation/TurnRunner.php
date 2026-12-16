@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Conversation;
 
 use App\Prep\PrepTaskPlanner;
+use App\Entity\ShoppingMode;
+use App\Entity\SessionType;
 use App\Entity\Message;
 use App\Entity\MessageRole;
 use App\Entity\ShoppingSession;
@@ -40,6 +42,7 @@ final class TurnRunner
         private readonly AiRateLimiter $rateLimiter,
         private readonly PromptLoader $prompts,
         private readonly PrepTaskPlanner $prepTasks,
+        private readonly Status\TurnStatus $status,
         #[\Symfony\Component\DependencyInjection\Attribute\Autowire(service: 'monolog.logger.recipe2shop')]
         private readonly LoggerInterface $logger,
     ) {
@@ -59,7 +62,7 @@ final class TurnRunner
             $message = new Message($session, $turn, MessageRole::Assistant, $outcome->content, $outcome->blocks, $outcome->toolCalls ?: null);
         } catch (GeminiException $e) {
             $this->logger->warning('conversation.greeting_fallback', ['session_id' => $session->getId(), 'error' => mb_substr($e->getMessage(), 0, 300)]);
-            $text = $this->prompts->load('greeting_fallback_'.$session->getType()->value);
+            $text = $this->prompts->load('greeting_fallback_'.$session->getType()->value.(SessionType::Shopping === $session->getType() && ShoppingMode::None === $session->getShopping() ? '_none' : ''));
             $message = new Message($session, $turn, MessageRole::Assistant, $text, [['type' => 'text', 'text' => $text]]);
         }
 
@@ -102,6 +105,11 @@ final class TurnRunner
             $this->em->flush();
             $turnId = $turn->getId();
 
+            $this->status->start($session, match (true) {
+                null !== $input->photo => 'Je regarde ta photo…',
+                \in_array($input->kind, [Turn::KIND_ACCEPT_RECIPE, Turn::KIND_REJECT_RECIPE], true) => 'J\'enregistre ton choix…',
+                default => 'Je lis ta demande…',
+            });
             $connection->beginTransaction();
             try {
                 $this->prepTasks->resetTouched();
@@ -128,6 +136,7 @@ final class TurnRunner
                 throw $e;
             }
         } catch (\Throwable $e) {
+            $this->status->finish();
             $this->em->clear();
             if (null !== $turnId) {
                 $connection->delete('conversation_turn', ['id' => $turnId]);
@@ -142,6 +151,7 @@ final class TurnRunner
             throw $e;
         }
 
+        $this->status->finish();
         $this->releaseLock($session);
         $this->generationLogger->flush();
 
