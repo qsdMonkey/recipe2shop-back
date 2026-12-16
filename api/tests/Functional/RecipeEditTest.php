@@ -177,15 +177,8 @@ final class RecipeEditTest extends ApiTestCase
         self::assertStringContainsString('edit_recipe', $this->lastFunctionResponse()['error']);
     }
 
-    public function testThawReminders(): void
+    public function testFrozenInventoryInContextAndRemindersRouteRemoved(): void
     {
-        $fish = $this->givenRecipe('Poisson au four', [['filet de poisson surgelé', 250, 'g', 'surgeles'], ['citron', 1, 'piece', 'fruits_legumes']], suggestedDay: 2);
-        $chicken = $this->givenRecipe('Sauté de poulet', [['poulet', 250, 'g', 'boucherie_poissonnerie'], ['riz', 150, 'g', 'epicerie']], suggestedDay: 3);
-        $this->givenRecipe('Cuisiné', [['crevettes surgelées', 200, 'g', 'surgeles']], suggestedDay: 2, cooked: true);
-        $this->givenRecipe('Refusé', [['crevettes surgelées', 200, 'g', 'surgeles']], suggestedDay: 2, status: SessionRecipeStatus::Rejected);
-        $past = $this->givenRecipe('Passé', [['crevettes surgelées', 200, 'g', 'surgeles']], suggestedDay: 1);
-        $this->request('PATCH', $this->uri($past->getId()), ['planned_date' => $this->day('-1 day')], $this->token);
-
         // « J'ai du poulet au congél » : inventaire frozen.
         FakeGemini::queueFunctionCall('set_inventory', ['items' => [['label' => 'poulet', 'quantity' => 500, 'unit' => 'g', 'frozen' => true], ['label' => 'riz']]]);
         FakeGemini::queueText('Noté.');
@@ -193,17 +186,12 @@ final class RecipeEditTest extends ApiTestCase
         $frozen = $this->em()->getRepository(InventoryItem::class)->findOneBy(['session' => $this->session['id'], 'label' => 'poulet']);
         self::assertTrue($frozen->isFrozen());
 
-        $reminders = $this->request('GET', '/sessions/'.$this->session['id'].'/reminders', null, $this->token)['reminders'];
-        self::assertSame([
-            ['type' => 'thaw', 'recipe_id' => $fish->getId(), 'title' => 'Poisson au four', 'ingredient' => 'filet de poisson surgelé', 'planned_date' => $this->day('+1 day')],
-            ['type' => 'thaw', 'recipe_id' => $chicken->getId(), 'title' => 'Sauté de poulet', 'ingredient' => 'poulet', 'planned_date' => $this->day('+2 days')],
-        ], $reminders);
-
         FakeGemini::queueText('OK');
         $this->say('Merci');
         self::assertStringContainsString('poulet (500 g, congelé)', end(FakeGemini::$requests)['body']['systemInstruction']['parts'][0]['text']);
 
-        $this->request('GET', '/sessions/999999/reminders', null, $this->token);
+        // Remplacé par les tâches de préparation (spec 13) : GET /reminders n'existe plus.
+        $this->request('GET', '/sessions/'.$this->session['id'].'/reminders', null, $this->token);
         self::assertResponseStatusCodeSame(404);
     }
 

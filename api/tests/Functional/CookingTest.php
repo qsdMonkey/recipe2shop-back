@@ -37,7 +37,7 @@ final class CookingTest extends ApiTestCase
         // Le prompt recipe_v4 exige des poids et un vrai pas-à-pas.
         $system = FakeGemini::$requests[2]['body']['systemInstruction']['parts'][0]['text'];
         self::assertStringContainsString('TOUJOURS des poids ou des volumes', $system);
-        self::assertStringContainsString('6 à 14 étapes détaillées', $system); // recipe_v12
+        self::assertStringContainsString('6 à 14 étapes détaillées', $system); // recipe_v12, repris dans recipe_v13
         self::assertStringContainsString('PRÉPARATION EXPLICITE', $system);
         self::assertArrayHasKey('tips', FakeGemini::$requests[2]['body']['generationConfig']['responseSchema']['properties']);
     }

@@ -14,7 +14,6 @@ use App\Http\ApiException;
 use App\Presenter\RecipePresenter;
 use App\Presenter\ShoppingListPresenter;
 use App\Recipe\RecipeEditor;
-use App\Reminder\ThawReminders;
 use App\Repository\FavoriteRecipeRepository;
 use App\Repository\SessionRecipeRepository;
 use App\Repository\ShoppingSessionRepository;
@@ -36,7 +35,6 @@ final class SessionRecipeController
         private readonly ShoppingListPresenter $listPresenter,
         private readonly FavoriteRecipeRepository $favorites,
         private readonly TurnRunner $turnRunner,
-        private readonly ThawReminders $reminders,
         private readonly EntityManagerInterface $em,
         private readonly PrepTaskPlanner $prepTasks,
     ) {
@@ -107,12 +105,6 @@ final class SessionRecipeController
         });
 
         return new JsonResponse(['list' => null === $list ? null : $this->listPresenter->summary($list)]);
-    }
-
-    #[Route('/sessions/{id}/reminders', name: 'sessions_reminders', requirements: ['id' => Requirement::DIGITS], methods: ['GET'])]
-    public function reminders(#[CurrentUser] User $user, int $id): JsonResponse
-    {
-        return new JsonResponse(['reminders' => $this->reminders->forSession($this->findSession($user, $id))]);
     }
 
     /**

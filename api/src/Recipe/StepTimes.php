@@ -49,6 +49,31 @@ final class StepTimes
         return ['minutes' => (int) round($total), 'timed_steps' => $timed];
     }
 
+    private const ZERO = '(?<![\d.,])0\s*(?:min|minutes?|mn)\b';
+
+    /**
+     * Retire les durées nulles écrites par le modèle (« coupe le feu (durée : 0 min) ») : jamais affichées.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    public static function dropZeroDurations(array $data): array
+    {
+        $data['steps'] = array_map(static function (string $step): string {
+            $clean = preg_replace([
+                '/\s*\(\s*(?:dur[ée]e\s*:?\s*)?(?:environ\s*)?'.self::ZERO.'\s*\)/iu', // (durée : 0 min), (0 min)
+                '/\s*[,;:–-]?\s*(?:dur[ée]e\s*:?|pendant|environ)\s*'.self::ZERO.'/iu',  // , durée : 0 min / pendant 0 min
+                '/\s+'.self::ZERO.'(?=\s*[.,;]|\s*$)/iu',                                   // « … 0 min. »
+            ], '', $step) ?? $step;
+            $clean = preg_replace(['/\s+([.,;])/u', '/\s{2,}/u'], ['$1', ' '], $clean) ?? $clean;
+
+            return trim($clean);
+        }, $data['steps'] ?? []);
+
+        return $data;
+    }
+
     /** @param array<string, mixed> $data */
     public static function error(array $data): ?string
     {

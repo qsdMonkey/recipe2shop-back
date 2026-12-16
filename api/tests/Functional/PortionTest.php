@@ -146,6 +146,27 @@ final class PortionTest extends ApiTestCase
         self::assertSame(25, $card['recipe']['prep_time_min'] + $card['recipe']['cook_time_min']);
     }
 
+    public function testZeroDurationsAreNeverShown(): void
+    {
+        self::assertSame([
+            'Ajoute le sel puis coupe le feu.',
+            'Coupe le feu.',
+            'Sale.',
+            'Mélange, puis sers.',
+            'Laisse cuire 10 min.',
+            'Cuire 0,5 min puis 20 min.',
+            'Cuire 0 à 2 min.',
+        ], StepTimes::dropZeroDurations(['steps' => [
+            'Ajoute le sel puis coupe le feu (durée : 0 min).',
+            'Coupe le feu (0 min).',
+            'Sale, durée : 0 min.',
+            'Mélange pendant 0 min, puis sers.',
+            'Laisse cuire 10 min.',
+            'Cuire 0,5 min puis 20 min.',
+            'Cuire 0 à 2 min.',
+        ]])['steps']);
+    }
+
     public function testOneMealByDefaultAndCodeScalesUnrequestedLeftovers(): void
     {
         $session = $this->startSession();

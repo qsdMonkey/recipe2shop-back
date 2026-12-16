@@ -52,7 +52,7 @@ final class FieldFeedback2Test extends ApiTestCase
         self::assertStringContainsString('aucune étape ne dit comment découper « courgette »', $retry);
         self::assertStringNotContainsString('persil', $retry); // facultatif
         self::assertSame($precise['steps'][0], $card['recipe']['steps'][0]);
-        self::assertStringContainsString('PRÉPARATION EXPLICITE', FakeGemini::$requests[2]['body']['systemInstruction']['parts'][0]['text']); // recipe_v12
+        self::assertStringContainsString('PRÉPARATION EXPLICITE', FakeGemini::$requests[2]['body']['systemInstruction']['parts'][0]['text']); // recipe_v12, repris dans recipe_v13
     }
 
     public function testFrozenVegetablesAreCookedFromFrozenWithTheReferenceTip(): void

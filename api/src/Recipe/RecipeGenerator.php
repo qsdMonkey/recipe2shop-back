@@ -193,6 +193,7 @@ final class RecipeGenerator
                 $this->appLogger->info('recipe.portions_unresolved', ['family' => $measure->family, 'per_portion' => round($measure->perPortion, 1)]);
             }
         }
+        $data = StepTimes::dropZeroDurations($data); // « (durée : 0 min) » : jamais affiché
         $data = $this->frozen->apply($session, $data); // consigne des surgelés dans l'étape qui les utilise
         if (null !== StepTimes::error($data)) {
             $before = $data['prep_time_min'] + $data['cook_time_min'];
